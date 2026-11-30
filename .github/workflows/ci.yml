@@ -50,9 +50,9 @@ jobs:
               process.exit(1);
             }
           "
-      - name: Test updater manifest rewrite
+      - name: Test release scripts
         if: matrix.task == 'quality'
-        run: node --test scripts/rewrite-updater-json.test.mjs
+        run: node --test scripts/rewrite-updater-json.test.mjs scripts/package-cli-release.test.mjs
       - name: Stage bundled ACP adapters
         if: matrix.task == 'quality'
         # Exercise staging before release builds consume these trees.

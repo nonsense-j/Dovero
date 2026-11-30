@@ -43,7 +43,7 @@ jobs:
           IS_PRERELEASE: ${{ contains(env.RELEASE_TAG, '-') }}
         run: |
           set -euo pipefail
-          NOTES="Desktop installers for Dovero ${RELEASE_TAG}."
+          NOTES="Desktop installers and CLI archives for Dovero ${RELEASE_TAG}."
           if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release edit "${RELEASE_TAG}" \
               --repo "${GITHUB_REPOSITORY}" \
@@ -139,6 +139,27 @@ jobs:
           uploadUpdaterSignatures: ${{ env.HAS_UPDATER_KEY == 'true' }}
           updaterJsonPreferNsis: true
 
+      - name: Build and package Windows CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: node scripts/package-cli-release.mjs
+
+      - name: Upload Windows CLI to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-cli/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No CLI release assets found in dist-cli"
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${REPOSITORY}" --clobber
+
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -211,6 +232,27 @@ jobs:
           uploadUpdaterJson: ${{ env.HAS_UPDATER_KEY == 'true' }}
           uploadUpdaterSignatures: ${{ env.HAS_UPDATER_KEY == 'true' }}
 
+      - name: Build and package macOS (Apple Silicon) CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: node scripts/package-cli-release.mjs
+
+      - name: Upload macOS (Apple Silicon) CLI to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-cli/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No CLI release assets found in dist-cli"
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${REPOSITORY}" --clobber
+
   build-macos-x64:
     name: Build macOS App (Intel x64)
     needs: prepare
@@ -273,6 +315,27 @@ jobs:
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           uploadUpdaterJson: ${{ env.HAS_UPDATER_KEY == 'true' }}
           uploadUpdaterSignatures: ${{ env.HAS_UPDATER_KEY == 'true' }}
+
+      - name: Build and package macOS (Intel) CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: node scripts/package-cli-release.mjs
+
+      - name: Upload macOS (Intel) CLI to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-cli/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No CLI release assets found in dist-cli"
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${REPOSITORY}" --clobber
 
   build-linux-x64:
     name: Build Linux App (x64)
@@ -347,6 +410,27 @@ jobs:
           uploadUpdaterJson: ${{ env.HAS_UPDATER_KEY == 'true' }}
           uploadUpdaterSignatures: ${{ env.HAS_UPDATER_KEY == 'true' }}
 
+      - name: Build and package Linux (x64) CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: node scripts/package-cli-release.mjs
+
+      - name: Upload Linux (x64) CLI to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-cli/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No CLI release assets found in dist-cli"
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${REPOSITORY}" --clobber
+
   build-linux-arm64:
     name: Build Linux App (ARM64)
     needs: prepare
@@ -419,6 +503,27 @@ jobs:
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           uploadUpdaterJson: ${{ env.HAS_UPDATER_KEY == 'true' }}
           uploadUpdaterSignatures: ${{ env.HAS_UPDATER_KEY == 'true' }}
+
+      - name: Build and package Linux (ARM64) CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: node scripts/package-cli-release.mjs
+
+      - name: Upload Linux (ARM64) CLI to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist-cli/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No CLI release assets found in dist-cli"
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" "${files[@]}" --repo "${REPOSITORY}" --clobber
 
   updater-json:
     name: Rewrite updater manifest
