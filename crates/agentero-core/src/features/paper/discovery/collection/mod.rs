@@ -1761,6 +1761,157 @@ mod tests {
     }
 
     #[test]
+    fn diff_replace_venue_id_reconciles_id_drift_without_losing_doi_or_baked_keywords() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("collection.sqlite");
+
+        upsert_papers_at(
+            &db,
+            CollectionUpsertPapersArgs {
+                items: vec![
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:doi:10.1609/aaai.v40i23.38975".into(),
+                        title: "2-ASP(Q) Solving Based on CEGAR".into(),
+                        authors: vec!["Alice".into()],
+                        abstract_text: "Original enriched abstract.".into(),
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        doi: Some("10.1609/aaai.v40i23.38975".into()),
+                        openalex_id: Some("W12345".into()),
+                        cool_papers_id: Some("aaai26-cegar@AAAI".into()),
+                        keywords: vec!["Answer Set Programming".into()],
+                        keyword_source: Some("maintainer_llm".into()),
+                        recommended_at: Some("2026-11-24T00:00:00Z".into()),
+                        ..Default::default()
+                    },
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:arxiv:2601.22055".into(),
+                        title: "Dual Evolving Graphs for Multimodal QA".into(),
+                        authors: vec!["Bob".into()],
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        arxiv_id: Some("2601.22055".into()),
+                        keywords: vec!["Retrieval-Augmented Generation".into()],
+                        keyword_source: Some("maintainer_llm".into()),
+                        ..Default::default()
+                    },
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:withdrawn".into(),
+                        title: "Withdrawn Submission".into(),
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // Simulate a fresh papers.cool / MiniConf crawl that lacks DOI & arXiv IDs
+        // and emits title-slug IDs + empty keywords.
+        upsert_papers_at(
+            &db,
+            CollectionUpsertPapersArgs {
+                replace_venue_id: Some("aaai-2026".into()),
+                items: vec![
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:2aspqsolvingbasedoncegar".into(),
+                        title: "2-ASP(Q) Solving Based on CEGAR".into(),
+                        authors: vec!["Alice".into()],
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        cool_papers_id: Some("aaai26-cegar@AAAI".into()),
+                        ..Default::default()
+                    },
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:dualevolvinggraphsformultimodalqa".into(),
+                        title: "Dual Evolving Graphs for Multimodal QA".into(),
+                        authors: vec!["Bob".into()],
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let state = state_get_at(&db).unwrap();
+        assert_eq!(state.total_count, 2);
+        assert!(paper_get_at(&db, "venue:aaai-2026:withdrawn")
+            .unwrap()
+            .is_none());
+        assert!(
+            paper_get_at(&db, "venue:aaai-2026:2aspqsolvingbasedoncegar")
+                .unwrap()
+                .is_none()
+        );
+
+        let p1 = paper_get_at(&db, "venue:aaai-2026:doi:10.1609/aaai.v40i23.38975")
+            .unwrap()
+            .expect("DOI-keyed row must survive title-slug refresh");
+        assert_eq!(p1.doi.as_deref(), Some("10.1609/aaai.v40i23.38975"));
+        assert_eq!(p1.keywords, vec!["Answer Set Programming"]);
+        assert_eq!(p1.keyword_source.as_deref(), Some("maintainer_llm"));
+        assert_eq!(p1.recommended_at.as_deref(), Some("2026-11-24T00:00:00Z"));
+
+        let p2 = paper_get_at(&db, "venue:aaai-2026:arxiv:2601.22055")
+            .unwrap()
+            .expect("arXiv-keyed row must survive title-slug refresh via title_norm");
+        assert_eq!(p2.arxiv_id.as_deref(), Some("2601.22055"));
+        assert_eq!(p2.keywords, vec!["Retrieval-Augmented Generation"]);
+        assert_eq!(p2.keyword_source.as_deref(), Some("maintainer_llm"));
+
+        // Strict ID upgrade (arxiv -> doi) must upgrade the primary key in-place
+        // while preserving baked maintainer_llm keywords and existing arXiv ID.
+        upsert_papers_at(
+            &db,
+            CollectionUpsertPapersArgs {
+                replace_venue_id: Some("aaai-2026".into()),
+                items: vec![
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:doi:10.1609/aaai.v40i23.38975".into(),
+                        title: "2-ASP(Q) Solving Based on CEGAR".into(),
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        doi: Some("10.1609/aaai.v40i23.38975".into()),
+                        ..Default::default()
+                    },
+                    CollectionPaperUpsertInput {
+                        id: "venue:aaai-2026:doi:10.1609/aaai.v40i99.99999".into(),
+                        title: "Dual Evolving Graphs for Multimodal QA".into(),
+                        source_type: "venue".into(),
+                        source_label: "AAAI 2026".into(),
+                        venue_id: Some("aaai-2026".into()),
+                        doi: Some("10.1609/aaai.v40i99.99999".into()),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let p2_upgraded = paper_get_at(&db, "venue:aaai-2026:doi:10.1609/aaai.v40i99.99999")
+            .unwrap()
+            .expect("strict upgrade arxiv -> doi must rename primary key in-place");
+        assert_eq!(p2_upgraded.arxiv_id.as_deref(), Some("2601.22055"));
+        assert_eq!(p2_upgraded.keywords, vec!["Retrieval-Augmented Generation"]);
+        assert_eq!(
+            p2_upgraded.keyword_source.as_deref(),
+            Some("maintainer_llm")
+        );
+    }
+
+    #[test]
     fn paper_lineage_and_recommend_vault_catalog_linkage() {
         let tmp = tempfile::tempdir().unwrap();
         let db = tmp.path().join("collection.sqlite");

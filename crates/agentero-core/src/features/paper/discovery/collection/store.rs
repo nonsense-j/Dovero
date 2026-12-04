@@ -2374,6 +2374,84 @@ pub fn upsert_papers_at(
     with_collection_write_conn(db_path, |conn| upsert_papers_conn(conn, args))
 }
 
+fn insert_unique_venue_match(map: &mut HashMap<String, Option<String>>, key: String, id: &str) {
+    if key.is_empty() {
+        return;
+    }
+    match map.entry(key) {
+        std::collections::hash_map::Entry::Vacant(e) => {
+            e.insert(Some(id.to_string()));
+        }
+        std::collections::hash_map::Entry::Occupied(mut e) => {
+            if e.get().as_deref() != Some(id) {
+                *e.get_mut() = None;
+            }
+        }
+    }
+}
+
+fn venue_paper_id_rank(id: &str) -> u8 {
+    if id.contains(":doi:") {
+        3
+    } else if id.contains(":arxiv:") {
+        2
+    } else {
+        1
+    }
+}
+
+/// Rename `papers.id` in-place while honoring `PRAGMA foreign_keys = ON`
+/// (`paper_categories` and `paper_keywords` reference `papers(id)` without `ON UPDATE CASCADE`).
+fn rename_paper_id_tx(conn: &Connection, old_id: &str, new_id: &str) -> Result<bool, AppError> {
+    if old_id == new_id {
+        return Ok(true);
+    }
+    let target_taken: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM papers WHERE id = ?1)",
+        [new_id],
+        |r| r.get(0),
+    )?;
+    if target_taken {
+        return Ok(false);
+    }
+    let cats: Vec<String> = {
+        let mut s =
+            conn.prepare_cached("SELECT category FROM paper_categories WHERE paper_id = ?1")?;
+        let rows = s.query_map([old_id], |r| r.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    let kws: Vec<(String, String)> = {
+        let mut s = conn
+            .prepare_cached("SELECT normalized, display FROM paper_keywords WHERE paper_id = ?1")?;
+        let rows = s.query_map([old_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    conn.execute("DELETE FROM paper_categories WHERE paper_id = ?1", [old_id])?;
+    conn.execute("DELETE FROM paper_keywords WHERE paper_id = ?1", [old_id])?;
+    let updated = conn.execute(
+        "UPDATE papers SET id = ?1 WHERE id = ?2",
+        params![new_id, old_id],
+    )?;
+    if updated == 0 {
+        return Ok(false);
+    }
+    for cat in cats {
+        conn.execute(
+            "INSERT OR IGNORE INTO paper_categories (paper_id, category) VALUES (?1, ?2)",
+            params![new_id, cat],
+        )?;
+    }
+    for (norm, disp) in kws {
+        conn.execute(
+            "INSERT OR IGNORE INTO paper_keywords (paper_id, normalized, display) VALUES (?1, ?2, ?3)",
+            params![new_id, norm, disp],
+        )?;
+    }
+    Ok(true)
+}
+
 pub(crate) fn upsert_papers_conn(
     conn: &mut Connection,
     mut args: CollectionUpsertPapersArgs,
@@ -2385,16 +2463,22 @@ pub(crate) fn upsert_papers_conn(
     let replace_slabel = clean_opt_str(args.replace_source_label.take());
 
     // Diff-based Venue Replacement: preserve row_id, work_id, openalex_id,
-    // higher-priority keywords, and recommended_at; delete only stale venue IDs.
+    // DOI/arXiv IDs, higher-priority keywords, and recommended_at; delete only
+    // truly stale venue rows.
     let mut existing_venue_ids: Vec<String> = Vec::new();
     if replace_vid.is_some() || replace_slabel.is_some() {
+        let mut existing_id_set: HashSet<String> = HashSet::new();
+        let mut id_by_doi: HashMap<String, Option<String>> = HashMap::new();
+        let mut id_by_arxiv: HashMap<String, Option<String>> = HashMap::new();
+        let mut id_by_cool: HashMap<String, Option<String>> = HashMap::new();
+        let mut id_by_title: HashMap<String, Option<String>> = HashMap::new();
         let mut rec_by_id: HashMap<String, String> = HashMap::new();
         let mut rec_by_doi: HashMap<String, String> = HashMap::new();
         let mut rec_by_arxiv: HashMap<String, String> = HashMap::new();
 
         {
             let mut stmt = tx.prepare(
-                "SELECT id, doi_norm, arxiv_id_norm, recommended_at
+                "SELECT id, doi_norm, arxiv_id_norm, cool_papers_id, title_norm, recommended_at
                  FROM papers
                  WHERE source_type = 'venue'
                    AND ((?1 IS NOT NULL AND venue_id = ?1)
@@ -2406,10 +2490,25 @@ pub(crate) fn upsert_papers_conn(
                     r.get::<_, Option<String>>(1)?,
                     r.get::<_, Option<String>>(2)?,
                     r.get::<_, Option<String>>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?,
                 ))
             })?;
             for entry in rows {
-                let (pid, dnorm, anorm, rec_opt) = entry?;
+                let (pid, dnorm, anorm, cpid, tnorm, rec_opt) = entry?;
+                existing_id_set.insert(pid.clone());
+                if let Some(ref d) = dnorm {
+                    insert_unique_venue_match(&mut id_by_doi, d.clone(), &pid);
+                }
+                if let Some(ref a) = anorm {
+                    insert_unique_venue_match(&mut id_by_arxiv, a.clone(), &pid);
+                }
+                if let Some(c) = clean_opt_str(cpid) {
+                    insert_unique_venue_match(&mut id_by_cool, c, &pid);
+                }
+                if tnorm.len() >= 4 {
+                    insert_unique_venue_match(&mut id_by_title, tnorm, &pid);
+                }
                 if let Some(rec_at) = rec_opt.filter(|s| !s.trim().is_empty()) {
                     rec_by_id.insert(pid.clone(), rec_at.clone());
                     if let Some(d) = dnorm {
@@ -2420,6 +2519,70 @@ pub(crate) fn upsert_papers_conn(
                     }
                 }
                 existing_venue_ids.push(pid);
+            }
+        }
+
+        // Reconcile ID-drifted incoming venue rows (e.g., when a fresh `papers.cool`
+        // or MiniConf crawl emits a title-slug ID for a paper already enriched with
+        // a DOI or arXiv ID) onto the existing primary key so `upsert_single_paper_tx`
+        // merges in-place instead of deleting the enriched row and its baked keywords.
+        let mut claimed_ids: HashSet<String> = args
+            .items
+            .iter()
+            .map(|item| item.id.trim())
+            .filter(|id| !id.is_empty() && existing_id_set.contains(*id))
+            .map(ToString::to_string)
+            .collect();
+        for item in &mut args.items {
+            let in_id = item.id.trim();
+            if in_id.is_empty() || existing_id_set.contains(in_id) {
+                continue;
+            }
+            let is_venue_item = item.source_type.trim().eq_ignore_ascii_case("venue")
+                || (replace_vid.is_some() && clean_opt_str(item.venue_id.clone()) == replace_vid);
+            if !is_venue_item {
+                continue;
+            }
+            let lookup_unclaimed =
+                |map: &HashMap<String, Option<String>>, key: &str, claimed: &HashSet<String>| {
+                    map.get(key)
+                        .and_then(|opt| opt.as_deref())
+                        .filter(|eid| !claimed.contains(*eid))
+                        .map(ToString::to_string)
+                };
+            let matched = item
+                .doi
+                .as_deref()
+                .and_then(clean_doi_key)
+                .and_then(|d| lookup_unclaimed(&id_by_doi, &d, &claimed_ids))
+                .or_else(|| {
+                    item.arxiv_id
+                        .as_deref()
+                        .and_then(clean_arxiv_key)
+                        .and_then(|a| lookup_unclaimed(&id_by_arxiv, &a, &claimed_ids))
+                })
+                .or_else(|| {
+                    clean_opt_str(item.cool_papers_id.clone())
+                        .and_then(|c| lookup_unclaimed(&id_by_cool, &c, &claimed_ids))
+                })
+                .or_else(|| {
+                    let tn = norm_title_key(item.title.trim());
+                    if tn.len() >= 4 {
+                        lookup_unclaimed(&id_by_title, &tn, &claimed_ids)
+                    } else {
+                        None
+                    }
+                });
+            if let Some(matched_id) = matched {
+                claimed_ids.insert(matched_id.clone());
+                if venue_paper_id_rank(in_id) > venue_paper_id_rank(&matched_id)
+                    && rename_paper_id_tx(&tx, &matched_id, in_id)?
+                {
+                    existing_id_set.remove(&matched_id);
+                    existing_id_set.insert(in_id.to_string());
+                } else {
+                    item.id = matched_id;
+                }
             }
         }
 
