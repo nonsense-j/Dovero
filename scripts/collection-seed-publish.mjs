@@ -475,6 +475,302 @@ function parseArxivAtomPage(
 	};
 }
 
+const ARXIV_PHYSICS_OAI_ARCHIVES = new Set([
+	"astro-ph",
+	"cond-mat",
+	"gr-qc",
+	"hep-ex",
+	"hep-lat",
+	"hep-ph",
+	"hep-th",
+	"math-ph",
+	"nlin",
+	"nucl-ex",
+	"nucl-th",
+	"physics",
+	"quant-ph",
+]);
+
+function toArxivOaiSet(cat) {
+	const trimmed = String(cat ?? "").trim();
+	const dotIdx = trimmed.indexOf(".");
+	if (dotIdx > 0) {
+		const archive = trimmed.slice(0, dotIdx);
+		const sub = trimmed.slice(dotIdx + 1);
+		if (ARXIV_PHYSICS_OAI_ARCHIVES.has(archive)) {
+			return `physics:${archive}:${sub}`;
+		}
+		return `${archive}:${archive}:${sub}`;
+	}
+	if (ARXIV_PHYSICS_OAI_ARCHIVES.has(trimmed)) {
+		return `physics:${trimmed}`;
+	}
+	return trimmed;
+}
+
+function toIsoDateMinusDays(isoString, targetYear, minusDays = 1) {
+	const parsed = Date.parse(isoString);
+	const minYearMs = Date.UTC(targetYear, 0, 1, 0, 0, 0);
+	const ms = Number.isNaN(parsed)
+		? minYearMs
+		: Math.max(minYearMs, parsed - minusDays * 86_400_000);
+	return new Date(ms).toISOString().slice(0, 10);
+}
+
+function parseArxivOaiPmhPage(
+	xmlText,
+	cat,
+	preferredCategories,
+	targetYear,
+	minCreatedDate,
+	extractArxivDoiFromAtomEntry,
+) {
+	const preferredSet = new Set(preferredCategories);
+	const items = [];
+	let newestPublishedAt;
+	let newestArxivId;
+	let oldestPublishedAt;
+
+	for (const match of xmlText.matchAll(/<record>([\s\S]*?)<\/record>/gi)) {
+		const block = match[1] ?? "";
+		if (/<header[^>]*\bstatus=["']deleted["']/i.test(block)) continue;
+
+		const rawId = /<id>([\s\S]*?)<\/id>/i.exec(block)?.[1]?.trim() ?? "";
+		const arxivId = stripArxivVer(rawId);
+		if (!arxivId) continue;
+
+		const created =
+			/<created>([\s\S]*?)<\/created>/i.exec(block)?.[1]?.trim() ?? "";
+		const yearMatch = /^(\d{4})/.exec(created);
+		const year = yearMatch ? Number(yearMatch[1]) : 0;
+		if (year !== targetYear) continue;
+		if (minCreatedDate && created < minCreatedDate) continue;
+
+		const rawTitle =
+			/<title>([\s\S]*?)<\/title>/i.exec(block)?.[1]?.trim() ?? "";
+		if (!rawTitle) continue;
+		const rawAbstract =
+			/<abstract>([\s\S]*?)<\/abstract>/i.exec(block)?.[1]?.trim() ?? "";
+
+		const publishedAt = `${created}T00:00:00Z`;
+		if (
+			!newestPublishedAt ||
+			publishedAt > newestPublishedAt ||
+			(publishedAt === newestPublishedAt &&
+				(!newestArxivId || arxivId > newestArxivId))
+		) {
+			newestPublishedAt = publishedAt;
+			newestArxivId = arxivId;
+		}
+		if (!oldestPublishedAt || publishedAt < oldestPublishedAt) {
+			oldestPublishedAt = publishedAt;
+		}
+
+		const authors = [];
+		for (const am of block.matchAll(/<author>([\s\S]*?)<\/author>/gi)) {
+			const ab = am[1] ?? "";
+			const forenames = decodeXmlEntities(
+				/<forenames>([\s\S]*?)<\/forenames>/i.exec(ab)?.[1] ?? "",
+			);
+			const keyname = decodeXmlEntities(
+				/<keyname>([\s\S]*?)<\/keyname>/i.exec(ab)?.[1] ?? "",
+			);
+			const suffix = decodeXmlEntities(
+				/<suffix>([\s\S]*?)<\/suffix>/i.exec(ab)?.[1] ?? "",
+			);
+			const fullName = [forenames, keyname, suffix].filter(Boolean).join(" ");
+			if (fullName) authors.push(fullName);
+		}
+
+		const rawCats =
+			/<categories>([\s\S]*?)<\/categories>/i.exec(block)?.[1]?.trim() ?? "";
+		const categories = rawCats
+			.split(/\s+/)
+			.map((c) => c.trim())
+			.filter(Boolean);
+		if (!categories.includes(cat)) categories.push(cat);
+
+		const rawPrimaryCat = categories[0] ?? cat;
+		const primaryCat =
+			preferredSet.size > 0 && !preferredSet.has(rawPrimaryCat)
+				? (categories.find((c) => preferredSet.has(c)) ?? cat)
+				: rawPrimaryCat;
+
+		const rawDoi = /<doi>([\s\S]*?)<\/doi>/i.exec(block)?.[1]?.trim() ?? "";
+		const doi = extractArxivDoiFromAtomEntry(
+			rawDoi ? `<arxiv:doi>${rawDoi}</arxiv:doi>` : "",
+			arxivId,
+		);
+
+		items.push({
+			id: `arxiv:${arxivId}`,
+			arxivId,
+			doi,
+			title: decodeXmlEntities(rawTitle),
+			authors,
+			abstract: decodeXmlEntities(rawAbstract),
+			publishedAt,
+			year,
+			sourceType: "arxiv",
+			sourceLabel: primaryCat,
+			categories,
+			url: `https://arxiv.org/abs/${arxivId}`,
+			pdfUrl: `https://arxiv.org/pdf/${arxivId}.pdf`,
+			citationCount: 0,
+			keywords: [],
+		});
+	}
+
+	const rtMatch = /<resumptionToken[^>]*>([^<]+)<\/resumptionToken>/i.exec(
+		xmlText,
+	);
+	const resumptionToken = rtMatch?.[1]?.trim() || null;
+
+	return {
+		items,
+		resumptionToken,
+		newestPublishedAt,
+		newestArxivId,
+		oldestPublishedAt,
+	};
+}
+
+async function crawlArxivCategoryViaOaiPmh({
+	cat,
+	allCategories,
+	year,
+	existingWatermark,
+	forceClean,
+	extractArxivDoiFromAtomEntry,
+	cliRunner,
+	tmpDir,
+	dbPath,
+}) {
+	const canIncremental = Boolean(
+		!forceClean &&
+			existingWatermark?.historyComplete &&
+			existingWatermark?.latestPublishedAt &&
+			existingWatermark?.latestArxivId,
+	);
+	const oaiSet = toArxivOaiSet(cat);
+	const fromDate = canIncremental
+		? toIsoDateMinusDays(existingWatermark.latestPublishedAt, year, 1)
+		: `${year}-01-01`;
+	const minCreatedDate = canIncremental ? fromDate : `${year}-01-01`;
+
+	console.log(
+		`[arxiv:${cat}] OAI-PMH ${canIncremental ? `incremental from ${fromDate}` : `full ${year}`} (set=${oaiSet})...`,
+	);
+
+	const seenIds = new Set();
+	let pendingBatch = [];
+	let newestPublishedAt = canIncremental
+		? existingWatermark.latestPublishedAt
+		: undefined;
+	let newestArxivId = canIncremental
+		? stripArxivVer(existingWatermark.latestArxivId)
+		: undefined;
+	let oldestPublishedAt = canIncremental
+		? existingWatermark.oldestSyncedPublishedAt || undefined
+		: undefined;
+	let resumptionToken = null;
+
+	for (let pageIdx = 0; pageIdx < 60; pageIdx++) {
+		const url = resumptionToken
+			? `https://oaipmh.arxiv.org/oai?verb=ListRecords&resumptionToken=${encodeURIComponent(resumptionToken)}`
+			: `https://oaipmh.arxiv.org/oai?verb=ListRecords&metadataPrefix=arXiv&set=${encodeURIComponent(oaiSet)}&from=${encodeURIComponent(fromDate)}`;
+		const xml = await resilientFetchText(url, "application/xml,text/xml,*/*");
+		if (/<error\b[^>]*\bcode=["']noRecordsMatch["']/i.test(xml)) {
+			break;
+		}
+		const page = parseArxivOaiPmhPage(
+			xml,
+			cat,
+			allCategories,
+			year,
+			minCreatedDate,
+			extractArxivDoiFromAtomEntry,
+		);
+		for (const item of page.items) {
+			if (
+				!newestPublishedAt ||
+				item.publishedAt > newestPublishedAt ||
+				(item.publishedAt === newestPublishedAt &&
+					(!newestArxivId || item.arxivId > newestArxivId))
+			) {
+				newestPublishedAt = item.publishedAt;
+				newestArxivId = item.arxivId;
+			}
+			if (!oldestPublishedAt || item.publishedAt < oldestPublishedAt) {
+				oldestPublishedAt = item.publishedAt;
+			}
+			if (!seenIds.has(item.id)) {
+				seenIds.add(item.id);
+				pendingBatch.push(item);
+			}
+		}
+
+		if (pendingBatch.length >= 400) {
+			const nowIso = new Date().toISOString();
+			await runUpsertFile(
+				cliRunner,
+				tmpDir,
+				`arxiv-oai-${cat}`,
+				{
+					items: pendingBatch,
+					lastRefreshedAt: nowIso,
+				},
+				dbPath,
+				null,
+			);
+			console.log(
+				`[arxiv:${cat}] OAI-PMH flushed ${pendingBatch.length} papers (total unique: ${seenIds.size})`,
+			);
+			pendingBatch = [];
+		}
+
+		resumptionToken = page.resumptionToken;
+		if (!resumptionToken) break;
+		await sleepMs(3_250);
+	}
+
+	const nowIso = new Date().toISOString();
+	const watermarkPayload =
+		newestPublishedAt && newestArxivId
+			? {
+					[cat]: {
+						latestPublishedAt: newestPublishedAt,
+						latestArxivId: newestArxivId,
+						lastSyncedAt: nowIso,
+						oldestSyncedPublishedAt: oldestPublishedAt ?? newestPublishedAt,
+						...(existingWatermark?.remoteTotal !== undefined
+							? { remoteTotal: existingWatermark.remoteTotal }
+							: {}),
+						historyComplete: true,
+					},
+				}
+			: undefined;
+
+	if (pendingBatch.length > 0 || watermarkPayload) {
+		await runUpsertFile(
+			cliRunner,
+			tmpDir,
+			`arxiv-oai-${cat}-final`,
+			{
+				items: pendingBatch,
+				...(watermarkPayload ? { arxivWatermarks: watermarkPayload } : {}),
+				lastRefreshedAt: nowIso,
+			},
+			dbPath,
+			null,
+		);
+	}
+
+	console.log(
+		`[arxiv:${cat}] Completed via OAI-PMH: ${seenIds.size} unique ${year} papers.`,
+	);
+}
+
 function buildAgenteroCliBinary() {
 	console.log("[cli] Building release agentero-cli binary...");
 	const buildRes = spawnSync(
@@ -1648,7 +1944,7 @@ async function main() {
 
 			if (!opts.onlyVenues) {
 				for (const cat of effectiveCategories) {
-					await crawlArxivCategoryIntoDb({
+					const crawlParams = {
 						cat,
 						allCategories: effectiveCategories,
 						year: opts.year,
@@ -1658,7 +1954,16 @@ async function main() {
 						cliRunner,
 						tmpDir,
 						dbPath: opts.dbPath,
-					});
+					};
+					try {
+						await crawlArxivCategoryIntoDb(crawlParams);
+					} catch (err) {
+						const msg = err instanceof Error ? err.message : String(err);
+						console.warn(
+							`[arxiv:${cat}] Atom API crawl failed (${msg}); falling back to OAI-PMH...`,
+						);
+						await crawlArxivCategoryViaOaiPmh(crawlParams);
+					}
 				}
 			}
 		} finally {
@@ -1703,7 +2008,12 @@ async function main() {
 		bakeArgs.push("--delta-since", opts.deltaSince);
 	}
 
-	console.log(`[seed-bake] Running agentero-cli ${bakeArgs.join(" ")}...`);
+	const loggedBakeArgs = bakeArgs.map((arg, idx) =>
+		idx > 0 && bakeArgs[idx - 1] === "--llm-api-key" ? "<redacted>" : arg,
+	);
+	console.log(
+		`[seed-bake] Running agentero-cli ${loggedBakeArgs.join(" ")}...`,
+	);
 	runAgenteroCli(cliRunner, bakeArgs);
 
 	// Step 3: Atomic GitHub Release upload + stale release asset pruning
