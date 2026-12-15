@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use tempfile::tempdir;
 
 fn agentero() -> assert_cmd::Command {
-    // Cargo bin name is `agentero-cli` (avoids colliding with the GUI bin).
-    cargo_bin_cmd!("agentero-cli")
+    // Cargo bin name is `dovero-cli` (avoids colliding with the GUI bin).
+    cargo_bin_cmd!("dovero-cli")
 }
 
 fn create_vault(dir: &Path) -> PathBuf {
@@ -85,7 +85,7 @@ fn vault_create_and_list() {
     assert!(vault.join("papers").is_dir());
     assert!(vault.join(".agentero").join("catalog.sqlite").is_file());
     assert!(vault.join("AGENTS.md").is_file());
-    assert!(vault.join(".agents/skills/agentero-cli/SKILL.md").is_file());
+    assert!(vault.join(".agents/skills/dovero-cli/SKILL.md").is_file());
     assert!(vault.join(".agents/skills/paper-reader/SKILL.md").is_file());
     assert!(vault
         .join(".agents/skills/idea-evaluator/SKILL.md")
@@ -142,7 +142,7 @@ fn describe_lists_ops_and_resolves_one() {
     let v: Value = serde_json::from_slice(&one).unwrap();
     assert_eq!(v["ok"], true);
     assert_eq!(v["data"]["id"], "paper.list");
-    assert_eq!(v["data"]["cli"], "agentero paper list");
+    assert_eq!(v["data"]["cli"], "dovero paper list");
     assert!(v["data"]["input"].is_object());
     assert!(v["data"]["output"].is_object());
     assert!(!v["data"]["examples"].as_array().unwrap().is_empty());
@@ -1051,7 +1051,7 @@ fn open_path_shorthand_and_explicit_dry_run() {
     fs::create_dir_all(&dir).unwrap();
 
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args(["open", dir.to_str().unwrap(), "--json"])
         .assert()
         .success()
@@ -1068,7 +1068,7 @@ fn open_path_shorthand_and_explicit_dry_run() {
 
     // Shorthand rewrite: bare directory path → open
     let out2 = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([dir.to_str().unwrap(), "--json"])
         .assert()
         .success()
@@ -1080,7 +1080,7 @@ fn open_path_shorthand_and_explicit_dry_run() {
     assert_eq!(v2["data"]["dryRun"], true);
 
     agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args(["open", "/no/such/agentero/path", "--json"])
         .assert()
         .failure()
@@ -1098,7 +1098,7 @@ fn paper_open_dry_run_resolves_ref() {
     seed_paper(&vault, "papers/demo", "demo", "Demo Paper");
 
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([
             "--vault",
             vault.to_str().unwrap(),
@@ -1123,7 +1123,7 @@ fn paper_open_dry_run_resolves_ref() {
         .starts_with("dovero://ui?action=open-paper"));
 
     agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([
             "--vault",
             vault.to_str().unwrap(),
@@ -1146,7 +1146,7 @@ fn ui_open_and_window_dry_run() {
     fs::write(vault.join("notes/idea.md"), "# Idea\n").unwrap();
 
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([
             "--vault",
             vault.to_str().unwrap(),
@@ -1165,7 +1165,7 @@ fn ui_open_and_window_dry_run() {
     assert_eq!(v["data"]["path"], "notes/idea.md");
 
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args(["ui", "window", "agent", "--json"])
         .assert()
         .success()
@@ -1178,7 +1178,7 @@ fn ui_open_and_window_dry_run() {
 
     // Unknown window is rejected before touching the App.
     agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args(["ui", "window", "nope", "--json"])
         .assert()
         .failure()
@@ -1186,7 +1186,7 @@ fn ui_open_and_window_dry_run() {
 
     // Split with no path → active pane; direction defaults to right.
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args(["--vault", vault.to_str().unwrap(), "ui", "split", "--json"])
         .assert()
         .success()
@@ -1200,7 +1200,7 @@ fn ui_open_and_window_dry_run() {
 
     // Split a path down beside a reference panel.
     let out = agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([
             "--vault",
             vault.to_str().unwrap(),
@@ -1226,7 +1226,7 @@ fn ui_open_and_window_dry_run() {
 
     // Bad direction is rejected before touching the App.
     agentero()
-        .env("AGENTERO_OPEN_DRY_RUN", "1")
+        .env("DOVERO_OPEN_DRY_RUN", "1")
         .args([
             "--vault",
             vault.to_str().unwrap(),

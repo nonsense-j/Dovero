@@ -1,10 +1,10 @@
-//! `agentero sync *` — vault cloud sync (S3/R2, WebDAV) without the desktop
+//! `dovero sync *` — vault cloud sync (S3/R2, WebDAV) without the desktop
 //! app. Shares the desktop engine (`agentero_core::features::sync`), so the
 //! merge, conflict-copy and failure-recovery semantics are identical on both
 //! sides, and the same XDG `sync.json` binding is used.
 //!
 //! Secrets never appear on argv or in logs: they come from the environment
-//! (`AGENTERO_SYNC_*`), a TTY prompt, or `--stdin` JSON, and every output is
+//! (`DOVERO_SYNC_*`), a TTY prompt, or `--stdin` JSON, and every output is
 //! masked (`*`) via `SyncBackendConfig::masked`.
 
 use crate::error::{CliError, ExitCode};
@@ -21,9 +21,12 @@ use serde_json::{json, Value};
 use std::io::{stdin, Read};
 use std::path::Path;
 
-const ENV_ACCESS_KEY: &str = "AGENTERO_SYNC_ACCESS_KEY";
-const ENV_SECRET_KEY: &str = "AGENTERO_SYNC_SECRET_KEY";
-const ENV_WEBDAV_PASSWORD: &str = "AGENTERO_SYNC_WEBDAV_PASSWORD";
+const ENV_ACCESS_KEY: &str = "DOVERO_SYNC_ACCESS_KEY";
+const ENV_SECRET_KEY: &str = "DOVERO_SYNC_SECRET_KEY";
+const ENV_WEBDAV_PASSWORD: &str = "DOVERO_SYNC_WEBDAV_PASSWORD";
+const LEGACY_ENV_ACCESS_KEY: &str = "AGENTERO_SYNC_ACCESS_KEY";
+const LEGACY_ENV_SECRET_KEY: &str = "AGENTERO_SYNC_SECRET_KEY";
+const LEGACY_ENV_WEBDAV_PASSWORD: &str = "AGENTERO_SYNC_WEBDAV_PASSWORD";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub(crate) enum BackendKind {
@@ -69,7 +72,7 @@ pub struct ConfigureArgs {
     /// Optional key prefix inside the bucket (multiple vaults per bucket).
     #[arg(long = "prefix", value_name = "PREFIX")]
     pub prefix: Option<String>,
-    /// WebDAV directory URL, e.g. https://dav.jianguoyun.com/dav/agentero/
+    /// WebDAV directory URL, e.g. https://dav.jianguoyun.com/dav/dovero/
     #[arg(long = "webdav-url", value_name = "URL")]
     pub webdav_url: Option<String>,
     /// WebDAV username.
@@ -123,7 +126,7 @@ fn entry_for(dir: &Path) -> (String, Option<SyncBackendConfig>) {
 fn sync_not_configured() -> CliError {
     CliError::new(
         "sync_not_configured",
-        "sync is not configured (run `agentero sync configure`)",
+        "sync is not configured (run `dovero sync configure`)",
         ExitCode::Business,
     )
 }
@@ -158,7 +161,7 @@ fn status(vault: &Path, globals: &GlobalOpts) -> Result<Value, CliError> {
         }
         None => lines.push(
             style
-                .dim("not configured (`agentero sync configure`)")
+                .dim("not configured (`dovero sync configure`)")
                 .to_string(),
         ),
     }
@@ -281,13 +284,17 @@ fn assemble_config(
     if let Some(v) = &args.git_branch {
         cfg.git_branch = v.clone();
     }
-    if let Some(v) = env_non_empty(ENV_ACCESS_KEY) {
+    if let Some(v) = env_non_empty(ENV_ACCESS_KEY).or_else(|| env_non_empty(LEGACY_ENV_ACCESS_KEY))
+    {
         cfg.access_key = v;
     }
-    if let Some(v) = env_non_empty(ENV_SECRET_KEY) {
+    if let Some(v) = env_non_empty(ENV_SECRET_KEY).or_else(|| env_non_empty(LEGACY_ENV_SECRET_KEY))
+    {
         cfg.secret_key = v;
     }
-    if let Some(v) = env_non_empty(ENV_WEBDAV_PASSWORD) {
+    if let Some(v) =
+        env_non_empty(ENV_WEBDAV_PASSWORD).or_else(|| env_non_empty(LEGACY_ENV_WEBDAV_PASSWORD))
+    {
         cfg.webdav_password = v;
     }
     if !args.exclude.is_empty() {

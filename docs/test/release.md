@@ -61,8 +61,8 @@ Release 中区分两类资产：
 | 类型 | 命名规范 | 示例 |
 |---|---|---|
 | 桌面安装包 | `Agentero_<version>_<arch>.<format>` | `Agentero_0.3.2_aarch64.dmg`、`Agentero_0.3.2_x86_64.dmg` |
-| CLI 归档 | `agentero-cli-<version>-<rust-host>.<archive>` | `agentero-cli-0.3.2-aarch64-apple-darwin.tar.gz` |
-| CLI 校验文件 | `<CLI 归档文件名>.sha256` | `agentero-cli-0.3.2-aarch64-apple-darwin.tar.gz.sha256` |
+| CLI 归档 | `dovero-cli-<version>-<rust-host>.<archive>` | `dovero-cli-0.3.2-aarch64-apple-darwin.tar.gz` |
+| CLI 校验文件 | `<CLI 归档文件名>.sha256` | `dovero-cli-0.3.2-aarch64-apple-darwin.tar.gz.sha256` |
 
 CLI 的 `<rust-host>` 来自发布 runner 上 `rustc -vV` 的 `host` 字段，不由工作流手写映射。例如：
 
@@ -71,9 +71,9 @@ CLI 的 `<rust-host>` 来自发布 runner 上 `rustc -vV` 的 `host` 字段，�
 - `aarch64-unknown-linux-gnu`：ARM64 Linux；
 - `x86_64-pc-windows-msvc`：Windows MSVC。
 
-CLI 压缩包内部统一包含名为 `agentero`（Windows 为 `agentero.exe`）的可执行文件；外部归档名使用 `agentero-cli-` 前缀，避免与桌面安装包混淆。
+CLI 压缩包内部统一包含名为 `dovero`（Windows 为 `dovero.exe`）的可执行文件；外部归档名使用 `dovero-cli-` 前缀，避免与桌面安装包混淆。
 
-桌面安装包 **不** 嵌入真实 CLI（[#285](https://github.com/poco-ai/Agentero/issues/285)）：`bundle.externalBin` 为空，安装目录不含任何 `agentero-cli` 文件。用户从 **设置 → 关于 → 安装 CLI** 下载与 App 同版本的上述归档（Host 校验 sibling `.sha256`）。独立 CLI 归档仍须随 Release 上传，供 headless 与应用内安装共用。
+桌面安装包 **不** 嵌入真实 CLI（[#285](https://github.com/poco-ai/Agentero/issues/285)）：`bundle.externalBin` 为空，安装目录不含任何 `dovero-cli` 文件。用户从 **设置 → 关于 → 安装 CLI** 下载与 App 同版本的上述归档（Host 校验 sibling `.sha256`）。独立 CLI 归档仍须随 Release 上传，供 headless 与应用内安装共用。
 
 ### Linux 支持边界
 

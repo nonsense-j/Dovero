@@ -64,7 +64,7 @@ async function main() {
 		gh(["release", "view", tag, "--repo", repository, "--json", "assets"]),
 	);
 
-	const dir = await mkdtemp(join(tmpdir(), "agentero-updater-"));
+	const dir = await mkdtemp(join(tmpdir(), "dovero-updater-"));
 	try {
 		const manifestPath = join(dir, "latest.json");
 		gh([

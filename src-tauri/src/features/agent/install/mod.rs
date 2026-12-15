@@ -5,8 +5,8 @@
 //! (or uses a local/dev runnable binary when present). PATH entry is a user-bin
 //! shim; shell rc files are never edited.
 //!
-//! Dev note: the cargo bin is named `agentero-cli` so it never collides with
-//! the GUI binary `agentero` in `target/{debug,release}/`.
+//! Dev note: the cargo bin is named `dovero-cli` so it never collides with
+//! future `dovero` binaries in `target/{debug,release}/`.
 
 mod download;
 #[cfg(windows)]
@@ -25,28 +25,28 @@ use tauri::{AppHandle, Manager, Runtime};
 
 pub mod commands;
 
-// Windows: shim is `agentero-cli.cmd` so the installed command matches the
-// actual binary name on PATH (`agentero-cli`); POSIX keeps the bare `agentero`
-// symlink for muscle memory and Homebrew-style usage.
+// Windows: shim is `dovero-cli.cmd` so the installed command avoids
+// ambiguity with any app binary; POSIX keeps the bare `dovero` symlink
+// for muscle memory.
 const SHIM_NAME: &str = if cfg!(windows) {
-    "agentero-cli.cmd"
+    "dovero-cli.cmd"
 } else {
-    "agentero"
+    "dovero"
 };
 
 /// The command a user types after install (platform-consistent with the shim).
 pub(crate) fn cli_command_name() -> &'static str {
     if cfg!(windows) {
-        "agentero-cli"
+        "dovero-cli"
     } else {
-        "agentero"
+        "dovero"
     }
 }
 
 const BUNDLED_CLI_NAME: &str = if cfg!(windows) {
-    "agentero-cli.exe"
+    "dovero-cli.exe"
 } else {
-    "agentero-cli"
+    "dovero-cli"
 };
 
 /// Reject placeholder files: empty stubs, and on Windows anything that is not
@@ -86,7 +86,7 @@ pub struct CliInstallStatus {
     pub preferred_bin_on_path: bool,
     /// Whether a `brew` executable is available (PATH or standard Homebrew roots).
     pub brew_available: bool,
-    /// Command users type after install (`agentero-cli` on Windows, `agentero` elsewhere).
+    /// Command users type after install (`dovero-cli` on Windows, `dovero` elsewhere).
     pub command_name: &'static str,
     /// Human-readable note (e.g. PATH hint).
     pub message: Option<String>,
@@ -249,7 +249,8 @@ pub(crate) fn resolve_local_cli<R: Runtime>(app: &AppHandle<R>) -> Option<Resolv
         }
     }
 
-    // src-tauri/binaries/agentero-cli-$TRIPLE from prepare-bundled-cli.mjs
+    // src-tauri/binaries/dovero-cli-$TRIPLE from prepare-bundled-cli.mjs
+    // (plus legacy agentero-cli-$TRIPLE if present in older dev trees).
     if let Ok(cwd) = std::env::current_dir() {
         for ancestor in cwd.ancestors().take(6) {
             let bin_dir = ancestor.join("src-tauri/binaries");
@@ -257,7 +258,7 @@ pub(crate) fn resolve_local_cli<R: Runtime>(app: &AppHandle<R>) -> Option<Resolv
                 for entry in rd.flatten() {
                     let name = entry.file_name();
                     let s = name.to_string_lossy();
-                    if s.starts_with("agentero-cli-") {
+                    if s.starts_with("dovero-cli-") || s.starts_with("agentero-cli-") {
                         candidates.push((entry.path(), "dev"));
                     }
                 }
@@ -283,7 +284,7 @@ fn read_cli_version(bin: &Path) -> Option<String> {
         return None;
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    // clap: `agentero-cli 0.5.1` or `agentero 0.5.1`
+    // clap: `dovero 0.1.0` / `dovero-cli 0.1.0` / legacy `agentero 0.1.0`
     let line = text.lines().next()?.trim();
     if line.is_empty() {
         return None;
@@ -332,7 +333,7 @@ pub(crate) fn managed_shim_path() -> PathBuf {
 }
 
 /// Windows: add the shim dir to the user PATH (HKCU\Environment) so a fresh
-/// terminal can run `agentero-cli`. POSIX: no-op — the symlink shim lives in a
+/// terminal can run `dovero-cli`. POSIX: no-op — the symlink shim lives in a
 /// bin dir the user normally already has on PATH (e.g. `~/.local/bin`).
 #[cfg(windows)]
 pub(crate) fn add_shim_dir_to_user_path() -> Result<(), AppError> {
@@ -387,13 +388,13 @@ fn is_on_path(dir: &Path) -> bool {
     })
 }
 
-/// Whether `shim` is a managed Agentero CLI entry pointing at `target` (or same file).
+/// Whether `shim` is a managed Dovero CLI entry pointing at `target` (or same file).
 fn shim_points_to(shim: &Path, target: Option<&Path>) -> bool {
     if !shim.exists() {
         return false;
     }
     let Some(target) = target else {
-        return is_agentero_shim(shim);
+        return is_managed_cli_shim(shim);
     };
     #[cfg(unix)]
     {
@@ -413,16 +414,19 @@ fn shim_points_to(shim: &Path, target: Option<&Path>) -> bool {
             return true;
         }
     }
-    is_agentero_shim(shim)
+    is_managed_cli_shim(shim)
 }
 
-fn is_agentero_shim(shim: &Path) -> bool {
+fn is_managed_cli_shim(shim: &Path) -> bool {
     #[cfg(unix)]
     {
         if let Ok(target) = fs::read_link(shim) {
             let s = target.to_string_lossy();
-            return s.contains("agentero-cli")
+            return s.contains("dovero-cli")
                 || s.contains("Dovero")
+                || s.ends_with("dovero")
+                || s.contains("/cli/dovero")
+                || s.contains("agentero-cli")
                 || s.contains("Agentero")
                 || s.ends_with("agentero")
                 || s.contains("/cli/agentero");
@@ -431,13 +435,82 @@ fn is_agentero_shim(shim: &Path) -> bool {
     #[cfg(windows)]
     {
         if let Ok(text) = fs::read_to_string(shim) {
-            return text.contains("agentero-cli")
+            return text.contains("dovero-cli")
                 || text.contains("Dovero")
+                || text.contains("dovero.exe")
+                || text.contains("agentero-cli")
                 || text.contains("Agentero")
                 || text.contains("agentero.exe");
         }
     }
     false
+}
+
+/// Remove legacy `agentero` CLI artifacts previously installed by Dovero.
+///
+/// Only removes a legacy shim (`agentero-cli.cmd` on Windows, `agentero` on POSIX)
+/// when its target points inside Dovero's `managed_cli_dir()`, leaving any
+/// side-by-side upstream Agentero installation untouched.
+pub(crate) fn cleanup_legacy_agentero_cli_artifacts() {
+    let shim_dir = managed_shim_path();
+    let Some(bin_dir) = shim_dir.parent() else {
+        return;
+    };
+    cleanup_legacy_agentero_cli_in(bin_dir, &managed_cli_dir());
+}
+
+fn cleanup_legacy_agentero_cli_in(bin_dir: &Path, managed_dir: &Path) {
+    #[cfg(windows)]
+    {
+        let legacy_shim = bin_dir.join("agentero-cli.cmd");
+        if legacy_shim.is_file() {
+            if let Ok(text) = fs::read_to_string(&legacy_shim) {
+                let text_lower = text.to_ascii_lowercase();
+                let managed_raw = managed_dir
+                    .to_string_lossy()
+                    .trim_start_matches(r"\\?\")
+                    .to_ascii_lowercase();
+                let managed_canon = crate::core::fs::canonicalize_best_effort(managed_dir)
+                    .to_string_lossy()
+                    .trim_start_matches(r"\\?\")
+                    .to_ascii_lowercase();
+                if (!managed_raw.is_empty() && text_lower.contains(&managed_raw))
+                    || (!managed_canon.is_empty() && text_lower.contains(&managed_canon))
+                {
+                    let _ = fs::remove_file(&legacy_shim);
+                }
+            }
+        }
+        let legacy_bin = managed_dir.join("agentero.exe");
+        if legacy_bin.is_file() {
+            let _ = fs::remove_file(&legacy_bin);
+        }
+    }
+    #[cfg(unix)]
+    {
+        let legacy_shim = bin_dir.join("agentero");
+        if let Ok(meta) = fs::symlink_metadata(&legacy_shim) {
+            if meta.file_type().is_symlink() {
+                if let Ok(raw_target) = fs::read_link(&legacy_shim) {
+                    let resolved = if raw_target.is_absolute() {
+                        raw_target
+                    } else {
+                        bin_dir.join(raw_target)
+                    };
+                    let canon_target = crate::core::fs::canonicalize_best_effort(&resolved);
+                    let canon_managed = crate::core::fs::canonicalize_best_effort(managed_dir);
+                    if canon_target.starts_with(&canon_managed) || resolved.starts_with(managed_dir)
+                    {
+                        let _ = fs::remove_file(&legacy_shim);
+                    }
+                }
+            }
+        }
+        let legacy_bin = managed_dir.join("agentero");
+        if legacy_bin.is_file() {
+            let _ = fs::remove_file(&legacy_bin);
+        }
+    }
 }
 
 fn download_supported() -> bool {
@@ -452,7 +525,7 @@ pub fn collect_status<R: Runtime>(app: &AppHandle<R>) -> CliInstallStatus {
     let cli_path = local.as_ref().map(|r| r.path.clone());
     let shim = managed_shim_path();
     let installed =
-        shim.exists() && (is_agentero_shim(&shim) || shim_points_to(&shim, cli_path.as_deref()));
+        shim.exists() && (is_managed_cli_shim(&shim) || shim_points_to(&shim, cli_path.as_deref()));
     let version_matches = cli_version
         .as_deref()
         .map(|v| versions_equal(v, &app_ver))
@@ -531,9 +604,9 @@ pub(crate) fn install_shim(binary: &Path, shim: &Path) -> Result<(), AppError> {
     }
     // Never clobber a user-owned binary/symlink that we did not create.
     if shim.exists() {
-        if !is_agentero_shim(shim) && !shim_points_to(shim, Some(binary)) {
+        if !is_managed_cli_shim(shim) && !shim_points_to(shim, Some(binary)) {
             return Err(AppError::message(format!(
-                "refusing to overwrite {}: not an Agentero-managed CLI entry",
+                "refusing to overwrite {}: not a Dovero-managed CLI entry",
                 shim.display()
             )));
         }
@@ -584,9 +657,9 @@ pub(crate) fn uninstall_shim(shim: &Path, binary: Option<&Path>) -> Result<bool,
     if !shim.exists() {
         return Ok(false);
     }
-    if !shim_points_to(shim, binary) && !is_agentero_shim(shim) {
+    if !shim_points_to(shim, binary) && !is_managed_cli_shim(shim) {
         return Err(AppError::message(format!(
-            "refusing to remove {}: not an Agentero-managed shim",
+            "refusing to remove {}: not a Dovero-managed shim",
             shim.display()
         )));
     }
@@ -648,7 +721,7 @@ mod tests {
 
     fn test_dir(tag: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("agentero-cli-install-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("dovero-cli-install-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -679,11 +752,7 @@ mod tests {
         let dir = test_dir("stub");
         let stub = dir.join(BUNDLED_CLI_NAME);
         // The historical externalBin stub body: batch text with an .exe name.
-        fs::write(
-            &stub,
-            b"@echo off\r\necho agentero-cli stub\r\nexit /b 1\r\n",
-        )
-        .unwrap();
+        fs::write(&stub, b"@echo off\r\necho dovero-cli stub\r\nexit /b 1\r\n").unwrap();
         assert!(!is_plausible_cli_file(&stub));
         assert!(!is_runnable_cli(&stub));
         let _ = fs::remove_dir_all(&dir);
@@ -694,7 +763,7 @@ mod tests {
         let dir = test_dir("refuse");
         let foreign = dir.join(SHIM_NAME);
         let bundled = dir.join(BUNDLED_CLI_NAME);
-        fs::write(&foreign, b"not-agentero").unwrap();
+        fs::write(&foreign, b"not-dovero").unwrap();
         // Passes size check but --version fails → install_shim errors first
         // (on Windows the non-PE body trips the plausibility check instead).
         fs::write(&bundled, b"not-a-real-binary").unwrap();
@@ -705,17 +774,17 @@ mod tests {
                 || err.to_string().contains("missing or empty"),
             "{err}"
         );
-        assert_eq!(fs::read(&foreign).unwrap(), b"not-agentero");
+        assert_eq!(fs::read(&foreign).unwrap(), b"not-dovero");
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]
     #[test]
     fn windows_shim_strips_verbatim_path_prefix() {
-        let path = Path::new(r"\\?\C:\Users\me\AppData\Local\Agentero\cli\agentero.exe");
+        let path = Path::new(r"\\?\C:\Users\me\AppData\Local\Dovero\cli\dovero.exe");
         assert_eq!(
             windows_shim_binary_path(path),
-            r"C:\Users\me\AppData\Local\Agentero\cli\agentero.exe"
+            r"C:\Users\me\AppData\Local\Dovero\cli\dovero.exe"
         );
     }
 
@@ -723,11 +792,11 @@ mod tests {
     #[test]
     fn install_replaces_managed_symlink_when_version_ok() {
         let dir = test_dir("replace");
-        let bundled_old = dir.join("agentero-cli-old");
+        let bundled_old = dir.join("dovero-cli-old");
         let bundled_new = dir.join(BUNDLED_CLI_NAME);
         let shim = dir.join(SHIM_NAME);
         // Shell scripts that implement --version.
-        let script = "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'agentero-cli 9.9.9'; exit 0; fi\nexit 0\n";
+        let script = "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'dovero 9.9.9'; exit 0; fi\nexit 0\n";
         fs::write(&bundled_old, script).unwrap();
         fs::write(&bundled_new, script).unwrap();
         use std::os::unix::fs::PermissionsExt;
@@ -740,6 +809,76 @@ mod tests {
         install_shim(&bundled_new, &shim).unwrap();
         let target = fs::read_link(&shim).unwrap();
         assert_eq!(target, bundled_new);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cleanup_legacy_only_removes_dovero_owned_agentero_shim() {
+        let dir = test_dir("legacy-win");
+        let bin_dir = dir.join("bin");
+        let dovero_cli_dir = dir.join("Dovero").join("cli");
+        let upstream_cli_dir = dir.join("Agentero").join("cli");
+        fs::create_dir_all(&bin_dir).unwrap();
+        fs::create_dir_all(&dovero_cli_dir).unwrap();
+        fs::create_dir_all(&upstream_cli_dir).unwrap();
+
+        let dovero_legacy_bin = dovero_cli_dir.join("agentero.exe");
+        fs::write(&dovero_legacy_bin, b"legacy").unwrap();
+        let legacy_shim = bin_dir.join("agentero-cli.cmd");
+        let dovero_body = format!(
+            "@echo off\r\n\"{}\" %*\r\n",
+            windows_shim_binary_path(&dovero_legacy_bin).replace('"', "")
+        );
+        fs::write(&legacy_shim, dovero_body).unwrap();
+
+        cleanup_legacy_agentero_cli_in(&bin_dir, &dovero_cli_dir);
+        assert!(!legacy_shim.exists());
+        assert!(!dovero_legacy_bin.exists());
+
+        let upstream_bin = upstream_cli_dir.join("agentero.exe");
+        fs::write(&upstream_bin, b"upstream").unwrap();
+        let upstream_body = format!(
+            "@echo off\r\n\"{}\" %*\r\n",
+            windows_shim_binary_path(&upstream_bin).replace('"', "")
+        );
+        fs::write(&legacy_shim, upstream_body).unwrap();
+
+        cleanup_legacy_agentero_cli_in(&bin_dir, &dovero_cli_dir);
+        assert!(legacy_shim.exists());
+        assert!(upstream_bin.exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cleanup_legacy_only_removes_dovero_owned_agentero_shim() {
+        let dir = test_dir("legacy-unix");
+        let bin_dir = dir.join("bin");
+        let dovero_cli_dir = dir.join("Dovero").join("cli");
+        let upstream_cli_dir = dir.join("Agentero").join("cli");
+        fs::create_dir_all(&bin_dir).unwrap();
+        fs::create_dir_all(&dovero_cli_dir).unwrap();
+        fs::create_dir_all(&upstream_cli_dir).unwrap();
+
+        let dovero_legacy_bin = dovero_cli_dir.join("agentero");
+        fs::write(&dovero_legacy_bin, b"legacy").unwrap();
+        let legacy_shim = bin_dir.join("agentero");
+        std::os::unix::fs::symlink(&dovero_legacy_bin, &legacy_shim).unwrap();
+
+        cleanup_legacy_agentero_cli_in(&bin_dir, &dovero_cli_dir);
+        assert!(fs::symlink_metadata(&legacy_shim).is_err());
+        assert!(!dovero_legacy_bin.exists());
+
+        let upstream_bin = upstream_cli_dir.join("agentero");
+        fs::write(&upstream_bin, b"upstream").unwrap();
+        std::os::unix::fs::symlink(&upstream_bin, &legacy_shim).unwrap();
+
+        cleanup_legacy_agentero_cli_in(&bin_dir, &dovero_cli_dir);
+        assert!(fs::symlink_metadata(&legacy_shim).is_ok());
+        assert!(upstream_bin.exists());
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

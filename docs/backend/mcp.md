@@ -28,25 +28,25 @@ Host commands：`mcp_get_status` / `mcp_set_enabled` / `mcp_set_port` / `mcp_set
 
 无鉴权。不要把端口绑到非 loopback。
 
-## Headless（`agentero mcp serve`）
+## Headless（`dovero mcp serve`）
 
-无桌面的机器上前台启动同一份工具面，交给 systemd 一类监督器。收到 SIGTERM 或 Ctrl-C 退出。必须显式给出 Vault（`--vault` 或 `AGENTERO_VAULT`），不会从当前目录向上猜。
+无桌面的机器上前台启动同一份工具面，交给 systemd 一类监督器。收到 SIGTERM 或 Ctrl-C 退出。必须显式给出 Vault（`--vault` 或 `DOVERO_VAULT`，兼容 `AGENTERO_VAULT`），不会从当前目录向上猜。
 
 ```sh
-agentero mcp serve --vault /path/to/vault --listen 127.0.0.1:8765
+dovero mcp serve --vault /path/to/vault --listen 127.0.0.1:8765
 ```
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--vault` / `AGENTERO_VAULT` | 无 | 当前打开的 Vault，必填 |
+| `--vault` / `DOVERO_VAULT` | 无 | 当前打开的 Vault，必填（兼容 `AGENTERO_VAULT`） |
 | `--allow-vault` | 无 | 额外允许的本地 Vault，可重复。`vault_list` 只返回这些路径加上 `--vault` |
 | `--listen` | `127.0.0.1:8765` | 只接受 `127.0.0.1` 或 `::1`。跨机器用 SSH 本地转发 |
 | `--expose-paper-text` | 关 | 对应桌面 `mcpExposePaperText`。打开后 `paper_text_get` 会把 PDF 正文交给客户端 |
 | `--parent` | `papers` | `import_id` 的默认父目录 |
 | `--note-mode` | `standard` | 入库时的 NOTES 壳：`standard` / `title-only` / `blank` / `custom` |
-| `--translator-url` | 无 | 全局参数。也会读 `AGENTERO_TRANSLATOR_URL` 和 CLI 配置 |
+| `--translator-url` | 无 | 全局参数。也会读 `DOVERO_TRANSLATOR_URL`（兼容 `AGENTERO_TRANSLATOR_URL`）和 CLI 配置 |
 
-不读桌面 `settings.json`（`--translator-url` 仍走 CLI 全局解析，包括 `AGENTERO_TRANSLATOR_URL` 和 CLI 配置）。进程一直占着前台，监听地址打到 stderr；`--json` 的成功包在进程退出时才写到 stdout。导入后的解析/版面任务、删除时取消进行中的任务、打开中的 Vault 的内存双链索引，只在桌面进程内的宿主钩子上发生。
+不读桌面 `settings.json`（`--translator-url` 仍走 CLI 全局解析，包括 `DOVERO_TRANSLATOR_URL` 和 CLI 配置）。进程一直占着前台，监听地址打到 stderr；`--json` 的成功包在进程退出时才写到 stdout。导入后的解析/版面任务、删除时取消进行中的任务、打开中的 Vault 的内存双链索引，只在桌面进程内的宿主钩子上发生。
 
 Codex / Claude Code / Cursor / Inspector 可直接连接本机 loopback URL。详细教程见 [用 MCP 连接外部 Agent](../usage/mcp.md)。
 
@@ -56,7 +56,7 @@ Codex / Claude Code / Cursor / Inspector 可直接连接本机 loopback URL。�
 |---|---|---|
 | `agentero://vault` | Markdown | 当前路径、schemaVersion、papers、unread，以及已知 Vault 列表 |
 | `agentero://agent-invariants` | Markdown | MCP 专属规则 + `agentero-core::ops` 的通用 agent invariants（不含 CLI 命令；CLI 指引在 bundled Skill 正文，见 #1141） |
-| `agentero://skills/agentero-cli` | Markdown | 当前平台 bundled `agentero-cli` Skill 正文 |
+| `agentero://skills/dovero-cli` | Markdown | 当前平台 bundled `dovero-cli` Skill 正文（兼容旧别名 `agentero://skills/agentero-cli`） |
 
 无 Vault 时 `agentero://vault` 仍列出，`resources/read` 返回「未打开 Vault」正文。`initialize` instructions 提示先读 vault → invariants，再调用 tools。
 

@@ -191,7 +191,7 @@ fn focus_main_window<R: Runtime>(app: &AppHandle<R>) {
         let _ = std::process::Command::new("osascript")
             .args([
                 "-e",
-                r#"tell application "System Events" to set frontmost of first process whose name is "agentero" to true"#,
+                r#"tell application "System Events" to set frontmost of first process whose name is "Dovero" or name is "agentero" to true"#,
             ])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())

@@ -1,10 +1,10 @@
 ---
-version: 2
+version: 3
 ---
 
 # AGENTS.md
 
-This file is the L0 map for agents working in this Agentero research vault.
+This file is the L0 map for agents working in this Dovero research vault.
 
 ## Layout
 
@@ -37,8 +37,8 @@ papers/<id>/
 For a paper folder, use the richest available source in this order:
 
 1. `source/**/*.{tex,ltx}` — prefer for structure, equations, citations, experiments
-2. `{paper}/PAPER.md` - text parsed by agentero
-3. If neither, use agentero CLI to parse paper, then read the generated `PAPER.md`
+2. `{paper}/PAPER.md` - text parsed by Dovero
+3. If neither, use Dovero CLI to parse paper, then read the generated `PAPER.md`
 4. Local PDF under the paper folder — last resort. If methods above work, DO NOT use tools like `pdftotext`
 
 - `NOTES.md` is the user's working note, not the paper body. Read it for context;
@@ -51,9 +51,9 @@ For a paper folder, use the richest available source in this order:
   over `\(...\)` / bare TeX in prose; escape a literal dollar as `\$`.
   - DO NOT USE custom `\b`-prefixed macros (e.g., `\bx`, `\bmu`); Use standard `\boldsymbol{...}` / `\mathbf{...}` instead.
 - Structured vault/catalog changes (import, move, download, parse, layout, marks,
-  tags): use the `agentero` CLI with `--json` and **vault-relative paths**.
-  Exact flags: skill **`agentero-cli`** (`$agentero-cli` / `/agentero-cli` /
-  `/skill:agentero-cli`). Prefer files for ordinary reading/Q&A.
+  tags): use the `dovero` CLI with `--json` and **vault-relative paths**.
+  Exact flags: skill **`dovero-cli`** (`$dovero-cli` / `/dovero-cli` /
+  `/skill:dovero-cli`). Prefer files for ordinary reading/Q&A.
 - Cite sources inline **without wrapping parentheses**. citation **hrefs should target the local PDF**
   `[Section 2.3](papers/<id>/<id>.pdf#section=2.3)`,
   `[Figure 1](papers/<id>/<id>.pdf#figure=1)`,
@@ -63,8 +63,8 @@ For a paper folder, use the richest available source in this order:
   `[p.4](papers/Quantum%20Error%20Correcting/<id>/<id>.pdf#page=4)`
   `[p.4](<papers/Quantum Error Correcting/<id>/<id>.pdf#page=4>)`
   For web pages use `[domain](https://...)`.
-  For a specific claim, query `agentero layout list <paper> --kind paragraph --json`
-  (Windows: `agentero-cli`) and copy a returned `anchor` verbatim, for example
+  For a specific claim, query `dovero layout list <paper> --kind paragraph --json`
+  (Windows: `dovero-cli`) and copy a returned `anchor` verbatim, for example
   `[Section 2.1, paragraph 3](papers/<id>/<id>.pdf#2.1#p3)` or
   `[[papers/<id>/<id>.pdf#2.1#p3|supporting paragraph]]`.
   Read `text`, `sectionAnchor`, page and bbox to verify the supporting passage.

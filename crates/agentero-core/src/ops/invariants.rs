@@ -1,7 +1,7 @@
 //! Agent invariants split by surface: interface-independent rules shared by
 //! the CLI and MCP, plus surface-specific sections. Each entry point serves
 //! only its own combination so clients never see the other surface's commands
-//! (issue #1141). CLI-specific guidance lives in the bundled agentero-cli skill.
+//! (issue #1141). CLI-specific guidance lives in the bundled dovero-cli skill.
 
 /// Interface-independent rules every agent surface must follow.
 pub fn common_invariants_markdown() -> &'static str {
@@ -28,7 +28,7 @@ Never dump an entire PDF/TeX/body into context by default.
 - Destructive deletes require explicit confirmation.
 - Do not hand-edit `{paper}/marks/annotations.json` or `{paper}/source/layout-index.json`.
 - Do not invent catalog metadata, layout bboxes, or mark coordinates. On `mark_locate_failed`, retry with a longer verbatim quote — never guess rects.
-- If `layout_index_missing`, ask the user to open the paper in Agentero and run layout analysis; do not invent regions.
+- If `layout_index_missing`, ask the user to open the paper in Dovero and run layout analysis; do not invent regions.
 - Lecture-style NOTES content is the agent's job (or the separate `paper-reader` skill), not the tool surface.
 "#
 }
@@ -37,7 +37,7 @@ Never dump an entire PDF/TeX/body into context by default.
 /// must not reference CLI commands — MCP clients may have no shell on the
 /// server host.
 pub fn mcp_invariants_markdown() -> &'static str {
-    r#"# Agentero agent invariants (MCP)
+    r#"# Dovero agent invariants (MCP)
 
 These rules apply to the loopback MCP server. Use the MCP resources and tools below; do not run shell commands — your environment may have no shell on the host running this server.
 
@@ -56,7 +56,7 @@ These rules apply to the loopback MCP server. Use the MCP resources and tools be
 - `paper_move` moves a paper/org folder under `papers/` (optionally to another vault); `file_move` is the generic exact-path move/rename. Both update wiki links and catalog paths.
 - `file_delete` defaults to the vault recycle bin (undoable); `permanent=true` is destructive and needs explicit confirmation.
 - `paper_tag_set` replaces user tags while keeping internal `@zotero:` / `@arxiv:` tags; `paper_tag_list` is the catalog inventory.
-- Marks have no MCP write tool; ask the user to create them in the Agentero app. Never hand-edit mark JSON.
+- Marks have no MCP write tool; ask the user to create them in the Dovero app. Never hand-edit mark JSON.
 
 ## Surface
 

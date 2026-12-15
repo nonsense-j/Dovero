@@ -23,14 +23,14 @@
 - `layout_list` / `layout_get` / `page_read` — 侧栏图/表/公式索引与按页正文（需先在桌面端完成云端版面分析）
 - `vault_search {"query":"transformer attention","limit":10}` — 只读全库 Markdown 与科研表格关键词 AND 搜索。返回相对 path、snippet、1-based line 和 truncated；用 `file_read {"path": hit.path}` 回读定位
 - `file_list` / `file_read` / `file_write` / `file_move` / `file_delete` — 读改 Vault 内文件；不碰 `.agentero`、PDF 二进制和 `NOTES.md`（笔记仍用 `paper_notes_write`）
-- Resources：`agentero://vault`、`agentero://agent-invariants`、`agentero://skills/agentero-cli`
+- Resources：`agentero://vault`、`agentero://agent-invariants`、`agentero://skills/dovero-cli`
 
 ## 3. 无桌面服务器（Headless CLI）
 
 文献库在 Linux 服务器上时，可在服务器上前台启动同一套本机 loopback MCP：
 
 ```sh
-agentero mcp serve --vault /path/to/vault --listen 127.0.0.1:8765
+dovero mcp serve --vault /path/to/vault --listen 127.0.0.1:8765
 ```
 
 客户端与进程在同一台机器上时，直接连接 `http://127.0.0.1:8765/mcp`；远程机器上的客户端可经由本地端口转发连接。需要允许客户端读取 PDF 正文时加上 `--expose-paper-text`。不要将端口暴露到公网：服务不带鉴权，只设计用于本机 loopback。

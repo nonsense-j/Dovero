@@ -1,7 +1,7 @@
 //! Download same-version headless CLI archives from GitHub Releases.
 //!
 //! Asset naming matches `.github/workflows/release.yml` / `docs/test/release.md`:
-//! `agentero-cli-{version}-{rust-host}.{tar.gz|zip}` plus sibling `.sha256`.
+//! `dovero-cli-{version}-{rust-host}.{tar.gz|zip}` plus sibling `.sha256`.
 
 use crate::core::error::AppError;
 use crate::core::http;
@@ -68,9 +68,9 @@ pub fn archive_ext_for_triple(triple: &str) -> &'static str {
 /// User-facing binary name inside the release archive.
 pub fn archive_inner_name() -> &'static str {
     if cfg!(windows) {
-        "agentero.exe"
+        "dovero.exe"
     } else {
-        "agentero"
+        "dovero"
     }
 }
 
@@ -82,7 +82,7 @@ pub fn managed_binary_name() -> &'static str {
 pub fn archive_file_name(version: &str, triple: &str) -> String {
     let ver = normalize_version(version);
     let ext = archive_ext_for_triple(triple);
-    format!("agentero-cli-{ver}-{triple}.{ext}")
+    format!("dovero-cli-{ver}-{triple}.{ext}")
 }
 
 pub fn release_download_url(version: &str, triple: &str) -> String {
@@ -289,9 +289,7 @@ pub async fn download_and_extract(version: &str, dest_bin: &Path) -> Result<(), 
 
     let client = http::client_builder()
         .timeout(DOWNLOAD_TIMEOUT)
-        .user_agent(format!(
-            "agentero/{ver} (+https://github.com/{RELEASE_REPO})"
-        ))
+        .user_agent(format!("dovero/{ver} (+https://github.com/{RELEASE_REPO})"))
         .build()
         .map_err(|e| AppError::message(format!("http client error: {e}")))?;
 
@@ -368,11 +366,11 @@ mod tests {
         let url = release_download_url("v0.5.3", "aarch64-apple-darwin");
         assert_eq!(
             url,
-            "https://github.com/nonsense-j/Dovero/releases/download/v0.5.3/agentero-cli-0.5.3-aarch64-apple-darwin.tar.gz"
+            "https://github.com/nonsense-j/Dovero/releases/download/v0.5.3/dovero-cli-0.5.3-aarch64-apple-darwin.tar.gz"
         );
         assert_eq!(
             release_sha256_url("0.5.3", "x86_64-pc-windows-msvc"),
-            "https://github.com/nonsense-j/Dovero/releases/download/v0.5.3/agentero-cli-0.5.3-x86_64-pc-windows-msvc.zip.sha256"
+            "https://github.com/nonsense-j/Dovero/releases/download/v0.5.3/dovero-cli-0.5.3-x86_64-pc-windows-msvc.zip.sha256"
         );
         assert_eq!(archive_ext_for_triple("x86_64-pc-windows-msvc"), "zip");
         assert_eq!(archive_ext_for_triple("x86_64-unknown-linux-gnu"), "tar.gz");
@@ -380,7 +378,7 @@ mod tests {
 
     #[test]
     fn parses_sha256sum_line() {
-        let text = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  agentero-cli-0.5.3-aarch64-apple-darwin.tar.gz\n";
+        let text = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  dovero-cli-0.5.3-aarch64-apple-darwin.tar.gz\n";
         assert_eq!(
             parse_sha256_file(text).unwrap(),
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -396,7 +394,7 @@ mod tests {
     #[test]
     fn extract_tar_gz_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
-            "agentero-cli-dl-tar-{}-{}",
+            "dovero-cli-dl-tar-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -425,7 +423,7 @@ mod tests {
         enc.write_all(&tar_buf).unwrap();
         let gz = enc.finish().unwrap();
 
-        extract_cli_binary(&gz, "agentero-cli-0.0.0-test.tar.gz", &dest).unwrap();
+        extract_cli_binary(&gz, "dovero-cli-0.0.0-test.tar.gz", &dest).unwrap();
         assert_eq!(fs::read(&dest).unwrap(), b"#!/bin/sh\necho ok\n");
         assert!(
             !dir.join(pdfium_archive_name()).is_file(),
@@ -445,7 +443,7 @@ mod tests {
     #[test]
     fn extract_places_pdfium_beside_the_binary() {
         let dir = std::env::temp_dir().join(format!(
-            "agentero-cli-dl-pdfium-{}-{}",
+            "dovero-cli-dl-pdfium-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -468,7 +466,7 @@ mod tests {
         enc.write_all(&tar_buf).unwrap();
         let gz = enc.finish().unwrap();
 
-        extract_cli_binary(&gz, "agentero-cli-0.0.0-test.tar.gz", &dest).unwrap();
+        extract_cli_binary(&gz, "dovero-cli-0.0.0-test.tar.gz", &dest).unwrap();
         assert_eq!(fs::read(dir.join(lib)).unwrap(), b"pdfium-bytes");
 
         let mut zip_buf = std::io::Cursor::new(Vec::new());
@@ -483,7 +481,7 @@ mod tests {
         }
         let zip_dest = dir.join("from-zip").join(name);
         fs::create_dir_all(zip_dest.parent().unwrap()).unwrap();
-        extract_cli_binary(zip_buf.get_ref(), "agentero-cli-0.0.0-test.zip", &zip_dest).unwrap();
+        extract_cli_binary(zip_buf.get_ref(), "dovero-cli-0.0.0-test.zip", &zip_dest).unwrap();
         assert_eq!(
             fs::read(zip_dest.parent().unwrap().join(lib)).unwrap(),
             b"pdfium-zip"

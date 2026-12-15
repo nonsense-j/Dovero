@@ -7,11 +7,11 @@ authors = ["you"]
 license = "MIT"
 publish = false
 
-# Binary file is `agentero-cli` so it does not collide with the desktop GUI
-# binary (`agentero` from the `agentero` package) in the shared target dir.
-# User-facing PATH install still exposes the command as `agentero` via shim.
+# Binary file is `dovero-cli` so it does not collide with the desktop GUI
+# binary (`Dovero` / `agentero`) in the shared target dir.
+# User-facing PATH install exposes `dovero-cli` on Windows and `dovero` elsewhere via shim.
 [[bin]]
-name = "agentero-cli"
+name = "dovero-cli"
 path = "src/main.rs"
 
 [dependencies]

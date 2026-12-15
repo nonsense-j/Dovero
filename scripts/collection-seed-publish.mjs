@@ -4,7 +4,7 @@
  * Maintainer one-command seed pipeline for Plaza Paper Collection (`2026`).
  *
  * Default mode is incremental & zero-maintenance:
- *   Step 0: Inspect local `collection.sqlite` state (`agentero-cli collection state`).
+ *   Step 0: Inspect local `collection.sqlite` state (`dovero collection state`).
  *           If local DB is empty (and not `--force-clean`), best-effort bootstrap
  *           from the existing GitHub Release seed so even a fresh machine runs incrementally.
  *           If `--force-clean` is passed, wipe target scope for a full rebuild.
@@ -14,7 +14,7 @@
  *           probe + 12h overlap delta window); pass `--force-clean` for full-year re-crawl.
  *   Step 2: Incremental citation edge resolution, maintainer LLM keyword baking,
  *           `.jsonl.gz` + `manifest.json` export, and automatic pruning of stale
- *           local `.jsonl.gz` files via `agentero-cli collection seed-bake`.
+ *           local `.jsonl.gz` files via `dovero collection seed-bake`.
  *   Step 3: Atomic GitHub Prerelease upload (`collection-seed-2026`, enabled by default;
  *           pass `--no-upload` for local-only builds): uploads new shards first,
  *           publishes `manifest.json` last, and deletes stale old-hash `.jsonl.gz`
@@ -91,13 +91,13 @@ Options:
   --out-dir <dir>             Output directory for seed bundle (default: ${DEFAULT_OUT_DIR})
   --llm-base-url <url>        OpenAI-compatible base URL (default: ${DEFAULT_LLM_BASE_URL})
   --llm-model <model>         Model name for seed-bake (default: ${DEFAULT_LLM_MODEL})
-  --llm-api-key <key>         API key for seed-bake LLM (or AGENTERO_KEYWORD_LLM_API_KEY env)
+  --llm-api-key <key>         API key for seed-bake LLM (or DOVERO_KEYWORD_LLM_API_KEY env)
   --llm-concurrency <n>       Concurrent LLM requests in seed-bake (default: ${DEFAULT_LLM_CONCURRENCY})
   --llm-batch-size <n>        Papers per LLM batch in seed-bake (default: ${DEFAULT_LLM_BATCH_SIZE})
   --llm-rpm <n>               Hard RPM limit across workers (0 disables; default: ${DEFAULT_LLM_RPM})
   --openalex-api-key <key>    OpenAlex API key for Step 1 (or OPENALEX_API_KEY env)
-  --skip-refs                 Pass --skip-refs to agentero-cli collection seed-bake
-  --skip-llm                  Pass --skip-llm to agentero-cli collection seed-bake
+  --skip-refs                 Pass --skip-refs to dovero-cli collection seed-bake
+  --skip-llm                  Pass --skip-llm to dovero-cli collection seed-bake
   --delta-since <iso>         Also emit delta bundle since ISO timestamp in seed-bake
   --upload                    Upload exported seed assets to GitHub Release (default: enabled)
   --no-upload                 Build local seed bundle only without uploading to GitHub Release
@@ -209,6 +209,7 @@ function parseCliOptions(argv) {
 		llmModel: values["llm-model"],
 		llmApiKey:
 			values["llm-api-key"] ??
+			process.env.DOVERO_KEYWORD_LLM_API_KEY ??
 			process.env.AGENTERO_KEYWORD_LLM_API_KEY ??
 			undefined,
 		llmConcurrency,
@@ -771,8 +772,8 @@ async function crawlArxivCategoryViaOaiPmh({
 	);
 }
 
-function buildAgenteroCliBinary() {
-	console.log("[cli] Building release agentero-cli binary...");
+function buildDoveroCliBinary() {
+	console.log("[cli] Building release dovero-cli binary...");
 	const buildRes = spawnSync(
 		"cargo",
 		["build", "--release", "-p", "agentero-cli"],
@@ -789,7 +790,7 @@ function buildAgenteroCliBinary() {
 	}
 
 	const exeName =
-		process.platform === "win32" ? "agentero-cli.exe" : "agentero-cli";
+		process.platform === "win32" ? "dovero-cli.exe" : "dovero-cli";
 	const targetDir = process.env.CARGO_TARGET_DIR
 		? path.resolve(REPO_ROOT, process.env.CARGO_TARGET_DIR)
 		: path.join(REPO_ROOT, "target");
@@ -803,7 +804,7 @@ function buildAgenteroCliBinary() {
 	};
 }
 
-function runAgenteroCli(cliRunner, subArgs) {
+function runDoveroCli(cliRunner, subArgs) {
 	const fullArgs = [...cliRunner.prefixArgs, ...subArgs];
 	const res = spawnSync(cliRunner.cmd, fullArgs, {
 		cwd: REPO_ROOT,
@@ -812,12 +813,12 @@ function runAgenteroCli(cliRunner, subArgs) {
 	});
 	if (res.status !== 0) {
 		throw new Error(
-			`agentero-cli command failed (exit ${res.status}): ${cliRunner.cmd} ${fullArgs.join(" ")}`,
+			`dovero-cli command failed (exit ${res.status}): ${cliRunner.cmd} ${fullArgs.join(" ")}`,
 		);
 	}
 }
 
-function formatAgenteroCliError(parsed) {
+function formatDoveroCliError(parsed) {
 	const errObj =
 		parsed &&
 		typeof parsed === "object" &&
@@ -833,7 +834,7 @@ function formatAgenteroCliError(parsed) {
 	return message || code || null;
 }
 
-function unwrapAgenteroCliJsonEnvelope(parsed, cmdLabel) {
+function unwrapDoveroCliJsonEnvelope(parsed, cmdLabel) {
 	if (
 		parsed &&
 		typeof parsed === "object" &&
@@ -841,20 +842,18 @@ function unwrapAgenteroCliJsonEnvelope(parsed, cmdLabel) {
 		typeof parsed.ok === "boolean"
 	) {
 		if (!parsed.ok) {
-			const detail = formatAgenteroCliError(parsed) ?? "unknown error";
-			throw new Error(`agentero-cli reported error (${cmdLabel}): ${detail}`);
+			const detail = formatDoveroCliError(parsed) ?? "unknown error";
+			throw new Error(`dovero-cli reported error (${cmdLabel}): ${detail}`);
 		}
 		if (!Object.hasOwn(parsed, "data")) {
-			throw new Error(
-				`agentero-cli JSON envelope missing 'data' (${cmdLabel})`,
-			);
+			throw new Error(`dovero-cli JSON envelope missing 'data' (${cmdLabel})`);
 		}
 		return parsed.data;
 	}
 	return parsed;
 }
 
-function runAgenteroCliJson(cliRunner, subArgs, { allowFailure = false } = {}) {
+function runDoveroCliJson(cliRunner, subArgs, { allowFailure = false } = {}) {
 	const fullArgs = [...cliRunner.prefixArgs, ...subArgs, "--json"];
 	const cmdLabel = `${cliRunner.cmd} ${fullArgs.join(" ")}`;
 	const res = spawnSync(cliRunner.cmd, fullArgs, {
@@ -870,14 +869,14 @@ function runAgenteroCliJson(cliRunner, subArgs, { allowFailure = false } = {}) {
 		if (raw) {
 			try {
 				const parsedErr = JSON.parse(raw);
-				const formatted = formatAgenteroCliError(parsedErr);
+				const formatted = formatDoveroCliError(parsedErr);
 				if (formatted) detail = ` (${formatted})`;
 			} catch {
 				// Ignore non-JSON stdout on process failure.
 			}
 		}
 		throw new Error(
-			`agentero-cli command failed (exit ${res.status})${detail}: ${cmdLabel}`,
+			`dovero-cli command failed (exit ${res.status})${detail}: ${cmdLabel}`,
 		);
 	}
 	if (!raw) return null;
@@ -887,11 +886,11 @@ function runAgenteroCliJson(cliRunner, subArgs, { allowFailure = false } = {}) {
 	} catch (err) {
 		if (allowFailure) return null;
 		throw new Error(
-			`Failed parsing JSON output from agentero-cli: ${err instanceof Error ? err.message : err}`,
+			`Failed parsing JSON output from dovero-cli: ${err instanceof Error ? err.message : err}`,
 		);
 	}
 	try {
-		return unwrapAgenteroCliJsonEnvelope(parsed, cmdLabel);
+		return unwrapDoveroCliJsonEnvelope(parsed, cmdLabel);
 	} catch (err) {
 		if (allowFailure) return null;
 		throw err;
@@ -903,7 +902,7 @@ function readCollectionState(cliRunner, dbPath) {
 	if (dbPath) {
 		args.push("--db", dbPath);
 	}
-	return runAgenteroCliJson(cliRunner, args);
+	return runDoveroCliJson(cliRunner, args);
 }
 
 function clearCollectionScope(cliRunner, { scope, venueId, dbPath }) {
@@ -914,7 +913,7 @@ function clearCollectionScope(cliRunner, { scope, venueId, dbPath }) {
 	if (dbPath) {
 		args.push("--db", dbPath);
 	}
-	return runAgenteroCliJson(cliRunner, args);
+	return runDoveroCliJson(cliRunner, args);
 }
 
 function tryBootstrapSeedImport(cliRunner, { repoSlug, releaseTag, dbPath }) {
@@ -927,7 +926,7 @@ function tryBootstrapSeedImport(cliRunner, { repoSlug, releaseTag, dbPath }) {
 	if (dbPath) {
 		args.push("--db", dbPath);
 	}
-	const res = runAgenteroCliJson(cliRunner, args, { allowFailure: true });
+	const res = runDoveroCliJson(cliRunner, args, { allowFailure: true });
 	if (res && !res.skipped && Number(res.importedPapers) > 0) {
 		console.log(
 			`[bootstrap] Restored ${res.importedPapers} papers from existing release seed.`,
@@ -952,7 +951,7 @@ async function runUpsertFile(cliRunner, tmpDir, tag, payload, dbPath, venueId) {
 		if (dbPath) {
 			args.push("--db", dbPath);
 		}
-		runAgenteroCli(cliRunner, args);
+		runDoveroCli(cliRunner, args);
 	} finally {
 		await rm(jsonPath, { force: true });
 	}
@@ -1715,7 +1714,7 @@ async function bootstrapNetworkProxy() {
 
 	if (
 		!hadStartupNodeEnvProxy &&
-		process.env.AGENTERO_SEED_PROXY_BOOTSTRAPPED !== "1"
+		process.env.DOVERO_SEED_PROXY_BOOTSTRAPPED !== "1"
 	) {
 		const probe = spawnSync(process.execPath, ["--use-env-proxy", "-e", "0"], {
 			stdio: "ignore",
@@ -1729,7 +1728,7 @@ async function bootstrapNetworkProxy() {
 					env: {
 						...process.env,
 						NODE_USE_ENV_PROXY: "1",
-						AGENTERO_SEED_PROXY_BOOTSTRAPPED: "1",
+						DOVERO_SEED_PROXY_BOOTSTRAPPED: "1",
 					},
 				},
 			);
@@ -1793,7 +1792,7 @@ async function main() {
 		return;
 	}
 
-	const cliRunner = buildAgenteroCliBinary();
+	const cliRunner = buildDoveroCliBinary();
 	const repoSlug = detectGitHubRepoSlug(opts.repo);
 
 	// Step 0: Inspect DB state; bootstrap from existing release if empty (incremental),
@@ -1869,7 +1868,7 @@ async function main() {
 
 	if (!opts.skipFetch) {
 		const pipeline = await loadPlazaTsPipeline(opts.openAlexApiKey);
-		const tmpDir = await mkdtemp(path.join(os.tmpdir(), "agentero-seed-"));
+		const tmpDir = await mkdtemp(path.join(os.tmpdir(), "dovero-seed-"));
 
 		try {
 			if (!opts.onlyArxiv) {
@@ -2011,10 +2010,8 @@ async function main() {
 	const loggedBakeArgs = bakeArgs.map((arg, idx) =>
 		idx > 0 && bakeArgs[idx - 1] === "--llm-api-key" ? "<redacted>" : arg,
 	);
-	console.log(
-		`[seed-bake] Running agentero-cli ${loggedBakeArgs.join(" ")}...`,
-	);
-	runAgenteroCli(cliRunner, bakeArgs);
+	console.log(`[seed-bake] Running dovero-cli ${loggedBakeArgs.join(" ")}...`);
+	runDoveroCli(cliRunner, bakeArgs);
 
 	// Step 3: Atomic GitHub Release upload + stale release asset pruning
 	if (opts.upload) {

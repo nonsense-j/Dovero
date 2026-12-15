@@ -1,4 +1,4 @@
-//! `agentero discover *` — query-first paper discovery.
+//! `dovero discover *` — query-first paper discovery.
 //!
 //! Headless, vault-free: fetch arXiv candidates for a topic/category/date
 //! window and rank them with a deterministic lexical scorer. The pipeline
@@ -61,7 +61,7 @@ pub enum DiscoverCmd {
         #[arg(long = "no-dedup")]
         no_dedup: bool,
         /// OpenAI-compatible embeddings base URL; enables optional semantic
-        /// ranking. Key is read from AGENTERO_EMBEDDING_API_KEY.
+        /// ranking. Key is read from DOVERO_EMBEDDING_API_KEY.
         #[arg(long = "embed-base", value_name = "URL")]
         embed_base: Option<String>,
         /// Embeddings model id (required with --embed-base).
@@ -202,18 +202,19 @@ fn parse_keyword_match(value: &str) -> Result<KeywordMatch, String> {
 }
 
 /// Build an embedding config when both a base URL and a model are given.
-/// The key is read from `AGENTERO_EMBEDDING_API_KEY` (never argv, to avoid
-/// leaking into the process list).
+/// The key is read from `DOVERO_EMBEDDING_API_KEY` (or legacy
+/// `AGENTERO_EMBEDDING_API_KEY`; never argv, to avoid leaking into the process list).
 fn embedding_config(base: Option<&str>, model: Option<&str>) -> Option<EmbeddingConfig> {
     let base = base?.trim();
     let model = model?.trim();
     if base.is_empty() || model.is_empty() {
         return None;
     }
-    let api_key = std::env::var("AGENTERO_EMBEDDING_API_KEY")
-        .ok()
-        .map(|k| k.trim().to_string())
-        .filter(|k| !k.is_empty());
+    let api_key = crate::resolve::env_var_with_legacy(
+        "DOVERO_EMBEDDING_API_KEY",
+        "AGENTERO_EMBEDDING_API_KEY",
+    )
+    .map(|(_, val)| val);
     Some(EmbeddingConfig {
         base_url: base.to_string(),
         api_key,

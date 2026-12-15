@@ -167,7 +167,7 @@ Host 通过 Tauri event 向前端推送事件。文件系统、任务和菜单�
   - 初始化 `.agentero/catalog.sqlite`（schema 当前版本，含 Translator 元数据列）。详见 [`catalog.md`](catalog.md)。
   - 写入默认 `AGENTS.md`（若不存在）。
   - 写入 **`.agents/README.md`**（若不存在；内容来自仓库 `templates/vault/.agents/`）。
-  - 种子 **bundled skills**：构建时自动发现 `templates/vault/.agents/skills/<id>/` 下的 Skill package 并内嵌，创建 Vault 时写入缺失文件；`agentero-cli` 按平台把 POSIX / Windows 模板映射到同一 `.agents/skills/agentero-cli/SKILL.md`。另写 `skills/README.md`。
+  - 种子 **bundled skills**：构建时自动发现 `templates/vault/.agents/skills/<id>/` 下的 Skill package 并内嵌，创建 Vault 时写入缺失文件；`dovero-cli` 按平台把 POSIX / Windows 模板映射到同一 `.agents/skills/dovero-cli/SKILL.md`。另写 `skills/README.md`。
   - **不**创建根级 `PAPERS.md` / `library.bib`；已有第一方 `SKILL.md` 按 frontmatter 整数 `version` 升级（见 `vault_ensure`）；用户去掉/抬高 `version` 的修改与其它 `.agents/**` 文件保持原样。
   - 探测到 `claude` CLI 时创建 `.claude/skills → ../.agents/skills` 目录链接（Claude Code 只读项目内 `.claude/skills/`，详见 `vault_ensure` 策略）；已有同名条目保持原样。
   - 最近列表由前端在成功打开后写入 `localStorage`（`agentero-recent-vaults`）。
@@ -2424,7 +2424,7 @@ CLI 不再暴露 usage 命令；清除通过桌面端设置 / Host API 操作。
 | `layout list\|get` | `{paper}/source/layout-index.json` |
 | `mark list\|get\|add\|delete` | `{paper}/marks/`（区域锚点优先） |
 
-构建：`cargo build -p agentero-cli` → bin `agentero`。
+构建：`cargo build -p agentero-cli` → bin `dovero-cli`。
 
 ## 4. 数据模型
 

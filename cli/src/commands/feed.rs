@@ -1,7 +1,7 @@
-//! `agentero feed *` — Plaza feed subscriptions (RSS / Atom / JSON Feed).
+//! `dovero feed *` — Plaza feed subscriptions (RSS / Atom / JSON Feed).
 //!
 //! Headless access to the same store the desktop app uses
-//! (`$XDG_DATA_HOME/agentero/feeds.sqlite`, see
+//! (`$XDG_DATA_HOME/dovero/feeds.sqlite`, see
 //! `agentero_core::features::paper::discovery::feeds`). Vault-free:
 //! subscriptions are user-global and never touch the catalog or Vault.
 //!

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Build the headless CLI (`agentero-cli` cargo bin), package it beside the
+ * Build the headless CLI (`dovero-cli` cargo bin), package it beside the
  * matching platform PDFium shared library, and emit the archive + `.sha256`
  * expected by `src-tauri/src/features/agent/install/download.rs`.
  *
  * Asset naming matches `docs/test/release.md` and `download.rs`:
- *   agentero-cli-<version>-<rust-host>.{zip|tar.gz}
- *   agentero-cli-<version>-<rust-host>.{zip|tar.gz}.sha256
+ *   dovero-cli-<version>-<rust-host>.{zip|tar.gz}
+ *   dovero-cli-<version>-<rust-host>.{zip|tar.gz}.sha256
  *
  * Inside the archive:
- *   Windows: agentero.exe + pdfium.dll
- *   macOS:   agentero + libpdfium.dylib
- *   Linux:   agentero + libpdfium.so
+ *   Windows: dovero.exe + pdfium.dll
+ *   macOS:   dovero + libpdfium.dylib
+ *   Linux:   dovero + libpdfium.so
  *
  * Usage:
  *   RELEASE_TAG=v0.1.0 node scripts/package-cli-release.mjs
@@ -58,15 +58,15 @@ export function resolveCliArchiveSpec(version, triple) {
 	}
 	const isWin = host.includes("windows");
 	const isMac = host.includes("apple-darwin");
-	const cargoBinName = isWin ? "agentero-cli.exe" : "agentero-cli";
-	const archiveInnerName = isWin ? "agentero.exe" : "agentero";
+	const cargoBinName = isWin ? "dovero-cli.exe" : "dovero-cli";
+	const archiveInnerName = isWin ? "dovero.exe" : "dovero";
 	const pdfiumName = isWin
 		? "pdfium.dll"
 		: isMac
 			? "libpdfium.dylib"
 			: "libpdfium.so";
 	const archiveExt = isWin ? "zip" : "tar.gz";
-	const stageName = `agentero-cli-${ver}-${host}`;
+	const stageName = `dovero-cli-${ver}-${host}`;
 	const archiveName = `${stageName}.${archiveExt}`;
 	const sha256Name = `${archiveName}.sha256`;
 

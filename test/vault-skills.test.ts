@@ -6,7 +6,7 @@ describe("seededSkillIdsFromCreated", () => {
 		const ids = seededSkillIdsFromCreated([
 			"papers/",
 			".agents/skills/README.md",
-			".agents/skills/agentero-cli/SKILL.md",
+			".agents/skills/dovero-cli/SKILL.md",
 			".agents/skills/deep-research/SKILL.md",
 			".agents/skills/deep-research/LICENSE",
 			".agents/skills/deep-research/references/quality-gates.md",
@@ -15,8 +15,8 @@ describe("seededSkillIdsFromCreated", () => {
 			".agents/skills/paper-reader/author-lookup.md",
 		]);
 		expect(ids).toEqual([
-			"agentero-cli",
 			"deep-research",
+			"dovero-cli",
 			"idea-evaluator",
 			"paper-reader",
 		]);
@@ -34,7 +34,7 @@ describe("seededSkillIdsFromCreated", () => {
 
 	it("normalizes backslashes", () => {
 		expect(
-			seededSkillIdsFromCreated([".agents\\skills\\agentero-cli\\SKILL.md"]),
-		).toEqual(["agentero-cli"]);
+			seededSkillIdsFromCreated([".agents\\skills\\dovero-cli\\SKILL.md"]),
+		).toEqual(["dovero-cli"]);
 	});
 });

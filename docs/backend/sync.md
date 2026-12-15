@@ -125,23 +125,23 @@ S3 / WebDAV 共用同一套状态化同步协议（内容寻址 blob + 不可变
 
 ## CLI（headless）
 
-`agentero sync`（[cli.md](cli.md)）面向无桌面环境的服务器：同一引擎、同一 `sync.json` 绑定、同一冲突与断点续传语义。典型服务器侧接入（vault 从未同步过，引擎自动采纳远端 `vault.json` 的 id 完成加入）：
+`dovero sync`（[cli.md](cli.md)）面向无桌面环境的服务器：同一引擎、同一 `sync.json` 绑定、同一冲突与断点续传语义。典型服务器侧接入（vault 从未同步过，引擎自动采纳远端 `vault.json` 的 id 完成加入）：
 
 ```bash
-agentero vault create ~/papers
-AGENTERO_SYNC_ACCESS_KEY=… AGENTERO_SYNC_SECRET_KEY=… \
-  agentero sync configure --vault ~/papers \
+dovero vault create ~/papers
+DOVERO_SYNC_ACCESS_KEY=… DOVERO_SYNC_SECRET_KEY=… \
+  dovero sync configure --vault ~/papers \
     --backend s3 --endpoint https://<account>.r2.cloudflarestorage.com --bucket papers
-agentero sync now --vault ~/papers --json   # cron / 助理调用，退出码即成败
-agentero sync status --vault ~/papers --json  # lastError 给出上次失败原因
+dovero sync now --vault ~/papers --json   # cron / 助理调用，退出码即成败
+dovero sync status --vault ~/papers --json  # lastError 给出上次失败原因
 
 # Git：Vault 即 work tree；认证走系统 credential helper / SSH agent
-agentero sync configure --vault ~/papers \
+dovero sync configure --vault ~/papers \
   --backend git --git-remote git@github.com:you/papers.git --git-branch main
-agentero sync now --vault ~/papers --json
+dovero sync now --vault ~/papers --json
 ```
 
-凭据安全：secret 不进 argv（flag 只收 endpoint/bucket 等非敏感字段），来源为 `AGENTERO_SYNC_*` 环境变量、TTY 交互（`--json` 下绝不提示）或 `--stdin` JSON；所有输出经 `masked()` 掩码，`remoteIdentity()` 与日志均不含密钥。Git 不接收 secret flag，也不做 TTY 提示；使用系统 Git 凭据。`--exclude` 对三种后端通用；Git 把排除项写进仓库 `.gitignore`。
+凭据安全：secret 不进 argv（flag 只收 endpoint/bucket 等非敏感字段），来源为 `DOVERO_SYNC_*`（兼容 `AGENTERO_SYNC_*`）环境变量、TTY 交互（`--json` 下绝不提示）或 `--stdin` JSON；所有输出经 `masked()` 掩码，`remoteIdentity()` 与日志均不含密钥。Git 不接收 secret flag，也不做 TTY 提示；使用系统 Git 凭据。`--exclude` 对三种后端通用；Git 把排除项写进仓库 `.gitignore`。
 
 ## 安全约束
 

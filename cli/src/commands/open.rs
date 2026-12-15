@@ -6,7 +6,7 @@
 //!
 //! 1. Write `cli-open-request.json` (Host polls every ~400ms)
 //! 2. Notify single-instance socket if a desktop process is listening
-//! 3. OS deep-link `agentero://open?path=…`
+//! 3. OS deep-link `dovero://open?path=…`
 //! 4. Spawn / activate the GUI binary with the URL on argv
 
 use crate::error::CliError;
@@ -74,7 +74,7 @@ fn expand_user(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// Open the desktop app at `path` (or dry-run when `AGENTERO_OPEN_DRY_RUN=1`).
+/// Open the desktop app at `path` (or dry-run when `DOVERO_OPEN_DRY_RUN=1` or legacy `AGENTERO_OPEN_DRY_RUN=1`).
 pub fn run(path: &Path, globals: &GlobalOpts) -> Result<Value, CliError> {
     let abs = resolve_open_dir(path)?;
     let url = open_deep_link_url(&abs);
@@ -214,7 +214,7 @@ fn normalize_rel(rel: &str) -> Result<String, CliError> {
         .map_err(|e| CliError::usage(e.to_string()))
 }
 
-/// Write the CLI UI request file + deliver the `agentero://ui` deep link.
+/// Write the CLI UI request file + deliver the `dovero://ui` deep link.
 fn deliver_ui_request(
     req: agentero_core::features::open_request::UiRequestPayload,
     globals: &GlobalOpts,
@@ -275,10 +275,8 @@ fn deliver_ui_request(
 }
 
 fn is_dry_run() -> bool {
-    matches!(
-        std::env::var("AGENTERO_OPEN_DRY_RUN").as_deref(),
-        Ok("1") | Ok("true") | Ok("TRUE")
-    )
+    crate::resolve::env_var_with_legacy("DOVERO_OPEN_DRY_RUN", "AGENTERO_OPEN_DRY_RUN")
+        .is_some_and(|(_, val)| val == "1" || val.eq_ignore_ascii_case("true"))
 }
 
 struct Delivery {
@@ -381,7 +379,7 @@ fn open_system_url(url: &str) -> Result<(), CliError> {
     {
         let _ = url;
         return Err(CliError::message(
-            "agentero open is not supported on this platform",
+            "dovero open is not supported on this platform",
         ));
     }
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
@@ -405,7 +403,7 @@ fn open_system_url(url: &str) -> Result<(), CliError> {
 fn launch_gui_with_url(url: &str) -> Result<PathBuf, CliError> {
     let gui = find_gui_binary().ok_or_else(|| {
         CliError::message(
-            "desktop binary not found (looked for Dovero.app and target/{debug,release}/agentero)",
+            "desktop binary not found (looked for Dovero.app and target/{debug,release}/Dovero)",
         )
     })?;
 
@@ -474,6 +472,12 @@ fn find_gui_binary() -> Option<PathBuf> {
             candidates.push(dir.join("agentero.exe"));
             candidates.push(dir.join("Agentero"));
             for ancestor in dir.ancestors().take(6) {
+                candidates.push(ancestor.join("target/debug/Dovero"));
+                #[cfg(windows)]
+                candidates.push(ancestor.join("target/debug/Dovero.exe"));
+                candidates.push(ancestor.join("target/release/Dovero"));
+                #[cfg(windows)]
+                candidates.push(ancestor.join("target/release/Dovero.exe"));
                 candidates.push(ancestor.join("target/debug/agentero"));
                 candidates.push(ancestor.join("target/release/agentero"));
                 #[cfg(target_os = "macos")]

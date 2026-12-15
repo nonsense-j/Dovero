@@ -5,7 +5,7 @@ Create Vault seeds these when missing. Pick with `$` in Composer.
 | Skill | Role |
 | --- | --- |
 | `paper-reader` | 精读 → `{paper}/NOTES.md`，只创建可解析双链 |
-| `agentero-cli` | headless `agentero` CLI，含只读双链检查；按平台播种（POSIX `agentero` / Windows `agentero-cli`） |
+| `dovero-cli` | headless `dovero` CLI，含只读双链检查；按平台播种（POSIX `dovero` / Windows `dovero-cli`） |
 | `openui-blocks` | 论文阅读/科研只读 UI 块；由 `scripts/generate-openui-catalog.mjs` 生成 |
 | `vault-normalizer` | 整理现有研究目录并对比迁移前后的双链诊断 |
 | `idea-evaluator` | 研究 idea 评审 |
@@ -19,7 +19,7 @@ First-party (and vendored) bundled skills carry an integer frontmatter field:
 version: 1
 ```
 
-On vault open, Agentero compares this to the app template:
+On vault open, Dovero compares this to the app template:
 
 - **lower version** → auto-upgrade to the template, then toast the skill id
 - **same / higher version** → leave the on-disk file alone (including same-version edits)
@@ -37,4 +37,4 @@ remove `version` or set it higher than the template after editing.
 **License: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**  
 Full text lives in each vendored skill package's `LICENSE` file.
 
-`paper-reader` / `agentero-cli` / `vault-normalizer` are first-party (Agentero license).
+`paper-reader` / `dovero-cli` / `vault-normalizer` are first-party (Dovero / MIT license).

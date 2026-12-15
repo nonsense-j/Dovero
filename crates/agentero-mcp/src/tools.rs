@@ -1492,7 +1492,7 @@ impl ServerHandler for AgenteroMcp {
                 .build(),
         )
         .with_instructions(concat!(
-            "Agentero research vault MCP (local vaults only). ",
+            "Dovero research vault MCP (local vaults only). ",
             "Read agentero://vault, then agentero://agent-invariants. ",
             "Call vault_list first when you may need a vault other than the open one; pass its path as `vault` on other tools. ",
             "paper_list defaults to id/path/title only — pass fields or full when needed. ",
@@ -1506,10 +1506,10 @@ impl ServerHandler for AgenteroMcp {
             "Library organization: paper_move changes a paper's parent folder (or vault); file_move renames/moves any path with link updates. ",
             "file_delete defaults to the vault recycle bin; permanent=true is destructive. ",
             "Confirm with the user before replace of user-written NOTES or other files, and before moves or deletes. ",
-            "Optional: agentero://skills/agentero-cli for the bundled CLI skill body."
+            "Optional: agentero://skills/dovero-cli for the bundled CLI skill body."
         ))
         .with_server_info(
-            Implementation::new("agentero", env!("CARGO_PKG_VERSION"))
+            Implementation::new("dovero", env!("CARGO_PKG_VERSION"))
                 .with_title("Dovero")
                 .with_website_url("https://github.com/nonsense-j/Dovero")
                 .with_icons(icons::server_icons()),
@@ -1532,7 +1532,7 @@ impl ServerHandler for AgenteroMcp {
                 .with_title("Agent invariants")
                 .with_mime_type("text/markdown"),
             Resource::new(SKILL_URI, SKILL_NAME)
-                .with_title("Bundled agentero-cli skill")
+                .with_title("Bundled dovero-cli skill")
                 .with_mime_type("text/markdown"),
         ]))
     }
@@ -1797,7 +1797,7 @@ mod schema_tests {
                 .as_ref()
                 .unwrap()
                 .name,
-            "agentero"
+            "dovero"
         );
         assert!(client
             .list_all_tools()

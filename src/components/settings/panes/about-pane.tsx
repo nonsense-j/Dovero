@@ -37,7 +37,7 @@ import { errorText } from "@/lib/core/error";
 import { clearLogs } from "@/lib/core/logger";
 import { notifyError, notifySuccess } from "@/lib/core/notify";
 import { openExternalUrl } from "@/lib/core/open-external";
-import { isMacOS, isTauri, isWindows } from "@/lib/core/tauri";
+import { isTauri, isWindows } from "@/lib/core/tauri";
 import { notifyReleaseDownloadError } from "@/lib/settings/download-error";
 import {
 	checkForUpdate,
@@ -47,10 +47,6 @@ import {
 	subscribeUpdate,
 	type UpdateSnapshot,
 } from "@/lib/update";
-
-/** Same as README / homebrew-agentero Formula (headless CLI, not the desktop cask). */
-const CLI_BREW_INSTALL_COMMAND =
-	"brew tap nonsense-j/dovero\nbrew install dovero";
 
 const GITHUB_REPO_URL = "https://github.com/nonsense-j/Dovero";
 
@@ -67,7 +63,6 @@ export function AboutPane() {
 		bytes: number;
 	} | null>(null);
 	const [scratchBusy, setScratchBusy] = useState(false);
-	const isMac = useMemo(() => isMacOS(), []);
 	const isWin = useMemo(() => isWindows(), []);
 
 	const refreshCli = useCallback(async () => {
@@ -225,11 +220,10 @@ export function AboutPane() {
 	);
 	const canInstallCli = Boolean(cli?.canInstall) && !cliBusy;
 	const showInstall = !cli?.installed || needsCliUpdate;
-	const showBrewCliHint = isMac && showInstall && Boolean(cli?.brewAvailable);
 	const cliVerifyCommand =
 		isWin && cli?.installPath
 			? `call "${cli.installPath.replaceAll('"', '""')}" --version`
-			: `${cli?.commandName ?? "agentero-cli"} --version`;
+			: `${cli?.commandName ?? (isWin ? "dovero-cli" : "dovero")} --version`;
 
 	return (
 		<>
@@ -378,24 +372,6 @@ export function AboutPane() {
 							) : null}
 						</div>
 					</SettingsRow>
-					{showBrewCliHint ? (
-						<div className="border-t px-3.5 py-3">
-							<p className="mb-2 text-muted-foreground text-xs leading-relaxed">
-								{t("about.cli.brewHint")}
-							</p>
-							<CompactCodeBlock
-								code={CLI_BREW_INSTALL_COMMAND}
-								language="shell"
-								wrap
-								className="[&_pre]:opacity-75"
-								copyButtonProps={{
-									"aria-label": t("about.cli.brewCopy"),
-									onCopy: () => notifySuccess(t("about.cli.brewCopied")),
-									onError: () => notifyError(t("about.cli.brewCopyFailed")),
-								}}
-							/>
-						</div>
-					) : null}
 					{cli?.installed && cli.shimCurrent && cli.commandName ? (
 						<div className="border-t px-3.5 py-3">
 							<p className="mb-2 text-muted-foreground text-xs leading-relaxed">

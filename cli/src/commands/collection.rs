@@ -1,4 +1,4 @@
-//! `agentero collection *` — Plaza Paper Collection headless batch ingest,
+//! `dovero collection *` — Plaza Paper Collection headless batch ingest,
 //! maintainer seed baker, and GitHub Releases seed importer.
 
 use std::path::{Path, PathBuf};
@@ -51,8 +51,8 @@ fn parse_desktop_network_settings(raw: &str) -> Option<DesktopNetworkSettings> {
 }
 
 /// Auto-load outbound network proxy (`networkProxyEnabled` + `networkProxyUrl`)
-/// and optional `openAlexKey` from desktop `settings.json` (`%APPDATA%\agentero\settings.json`
-/// on Windows, `$XDG_CONFIG_HOME/agentero/settings.json` on Unix) before running
+/// and optional `openAlexKey` from desktop `settings.json` (`%APPDATA%\dovero\settings.json`
+/// on Windows, `$XDG_CONFIG_HOME/dovero/settings.json` on Unix) before running
 /// `seed-bake` or `seed-import`.
 ///
 /// `agentero_core::http` enforces loopback bypass (`127.0.0.1`, `localhost`, `::1`),
@@ -119,23 +119,28 @@ fn read_dotenv_key(path: &Path, key_name: &str) -> Option<String> {
     None
 }
 
-const KEYWORD_LLM_API_KEY_ENV: &str = "AGENTERO_KEYWORD_LLM_API_KEY";
+const KEYWORD_LLM_API_KEY_ENV: &str = "DOVERO_KEYWORD_LLM_API_KEY";
+const LEGACY_KEYWORD_LLM_API_KEY_ENV: &str = "AGENTERO_KEYWORD_LLM_API_KEY";
 
 fn resolve_bake_llm_api_key(explicit: Option<String>, llm_base_url: &str) -> Option<String> {
     if let Some(k) = explicit.as_deref().and_then(non_masked_key) {
         return Some(k);
     }
-    if let Ok(val) = std::env::var(KEYWORD_LLM_API_KEY_ENV) {
-        if let Some(usable) = non_masked_key(&val) {
-            return Some(usable);
+    for key in [KEYWORD_LLM_API_KEY_ENV, LEGACY_KEYWORD_LLM_API_KEY_ENV] {
+        if let Ok(val) = std::env::var(key) {
+            if let Some(usable) = non_masked_key(&val) {
+                return Some(usable);
+            }
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
         for ancestor in cwd.ancestors() {
             let candidate = ancestor.join(".env");
             if candidate.is_file() {
-                if let Some(usable) = read_dotenv_key(&candidate, KEYWORD_LLM_API_KEY_ENV) {
-                    return Some(usable);
+                for key in [KEYWORD_LLM_API_KEY_ENV, LEGACY_KEYWORD_LLM_API_KEY_ENV] {
+                    if let Some(usable) = read_dotenv_key(&candidate, key) {
+                        return Some(usable);
+                    }
                 }
                 break;
             }
@@ -150,7 +155,9 @@ fn resolve_bake_llm_api_key(explicit: Option<String>, llm_base_url: &str) -> Opt
             }
         }
     }
-    option_env!("AGENTERO_KEYWORD_LLM_API_KEY").and_then(non_masked_key)
+    option_env!("DOVERO_KEYWORD_LLM_API_KEY")
+        .or(option_env!("AGENTERO_KEYWORD_LLM_API_KEY"))
+        .and_then(non_masked_key)
 }
 
 #[derive(Debug, Subcommand)]
@@ -223,7 +230,7 @@ pub enum CollectionCmd {
         #[arg(
             long = "llm-api-key",
             value_name = "KEY",
-            env = "AGENTERO_KEYWORD_LLM_API_KEY"
+            env = "DOVERO_KEYWORD_LLM_API_KEY"
         )]
         llm_api_key: Option<String>,
         /// Number of concurrent LLM batches (kept low by default for RPM-capped endpoints).

@@ -1,14 +1,14 @@
 ---
 name: vault-normalizer
-version: 2
-description: Normalize an existing research directory into an Agentero vault layout. Use when reorganizing files, papers, notes, PDFs, TeX sources, marks, assets, attachments, or legacy Zotero/Obsidian-style folders to match Agentero directory and catalog conventions.
+version: 3
+description: Normalize an existing research directory into a Dovero vault layout. Use when reorganizing files, papers, notes, PDFs, TeX sources, marks, assets, attachments, or legacy Zotero/Obsidian-style folders to match Dovero directory and catalog conventions.
 ---
 
 # Vault Normalizer
 
 ## Goal
 
-Convert an existing research directory into an Agentero-compatible Vault without losing user-written notes or original files.
+Convert an existing research directory into a Dovero-compatible Vault without losing user-written notes or original files.
 
 ## Safety rules
 
@@ -25,7 +25,7 @@ Convert an existing research directory into an Agentero-compatible Vault without
 ## Target layout
 
 ```text
-agentero-vault/
+dovero-vault/
 ├── AGENTS.md
 ├── papers/
 │   ├── <paper-id-or-citekey>/
@@ -68,11 +68,11 @@ agentero-vault/
 1. Resolve whether the target is already a Vault:
    - Minimum app structure: `papers/` plus `.agentero/catalog.sqlite` or an app/CLI path to initialize it. `notes/`, `plans/`, and `AGENTS.md` are recommended but not required for preserving an existing organization.
    - If `AGENTS.md` already exists, treat it as authoritative local guidance and keep it unchanged.
-   - If `agentero` exists, prefer `agentero vault list --json` to see recorded vaults.
+   - If `dovero` (or `dovero-cli` on Windows) exists, prefer `dovero vault list --json` to see recorded vaults.
 2. Inventory the existing directory:
    - Identify PDFs, paper folders, TeX/source folders, Markdown notes, images/assets, BibTeX files, exported `PAPERS.md`, Zotero exports, and loose attachments.
    - Separate user-authored files from generated files.
-   - When `agentero wiki check --json` is available, run it before migration and
+   - When `dovero doctor wiki --json` is available, run it before migration and
      retain the complete `missing` / `ambiguous` / `invalidFragment` baseline.
      The command is read-only; a non-zero result carries the report in
      `error.details`.
@@ -84,7 +84,7 @@ agentero-vault/
 4. Create or ensure the Vault skeleton:
    - Required app structure: `papers/`, `.agents/skills/`, `.agentero/`; create `notes/` and `plans/` only when useful for the user's organization.
    - Ensure `AGENTS.md` exists only if missing. If it already exists, keep it unchanged.
-   - Use `agentero vault create <path> --json` when available; otherwise create only missing directories and ask the app/CLI to initialize catalog later.
+   - Use `dovero vault create <path> --json` when available; otherwise create only missing directories and ask the app/CLI to initialize catalog later.
 5. Normalize paper units:
    - Put each paper under `papers/<topic...>/<id-or-citekey>/`.
    - Put the main PDF at `{paper}/{id}.pdf` when identity is known; otherwise keep the original filename and record ambiguity.
@@ -95,19 +95,19 @@ agentero-vault/
    - Recommend `notes/` for concept notes and literature maps, and `plans/` for plans/TODOs/drafts, but keep existing folder names when preserving them is clearer or safer.
    - Keep Obsidian wikilinks intact.
 7. Rebuild or repair catalog metadata:
-   - Prefer `agentero import id <identifier> --parent <papers/topic> --json` for known DOI/arXiv/URL items.
+   - Prefer `dovero import id <identifier> --parent <papers/topic> --json` for known DOI/arXiv/URL items.
    - For disk folders that already contain papers, use the app Rescan or CLI catalog commands if available.
    - Do not invent title, authors, year, DOI, or tags; mark unknowns explicitly.
 8. Verify:
-   - Run `agentero vault list --json` if available.
+   - Run `dovero vault list --json` if available.
    - Confirm that paper paths, local PDFs, `NOTES.md`, `PAPER.md`/`source/`, and `marks/` are discoverable.
-   - Run `agentero wiki check --json` again. For a staged subset, pass its
+   - Run `dovero doctor wiki --json` again. For a staged subset, pass its
      Vault-relative Markdown file or directory to isolate that scope.
    - Compare the post-migration report with the baseline and separate
      pre-existing issues from links broken by this migration.
    - If the CLI command is unavailable, report that semantic link validation
      was not completed; do not substitute a regex-only parser and claim parity
-     with Agentero.
+     with Dovero.
    - Summarize remaining ambiguities and any files intentionally left in place.
 
 ## Wikilink diagnostics

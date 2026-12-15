@@ -1,4 +1,4 @@
-//! Agentero headless CLI (`agentero`).
+//! Dovero headless CLI (`dovero`).
 //!
 //! Vault / Catalog machine interface — no BYOA, no paper-reader.
 //! See `docs/development/cli.md`.
@@ -110,12 +110,12 @@ fn color_choice(when: ColorWhen) -> ColorChoice {
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "agentero",
+    name = "dovero",
     version,
     about = "Dovero headless CLI — Vault / Catalog machine interface (no BYOA)",
     long_about = "Discover, manage, and expose a local Dovero research vault and catalog.\n\
                   Does not run agents or paper-reader. Prefer --json for scripts and external agents.\n\
-                  Open a vault in the desktop app: `agentero open <PATH>` or `agentero <PATH>`.\n\
+                  Open a vault in the desktop app: `dovero open <PATH>` or `dovero <PATH>`.\n\
                   Design: docs/backend/cli.md",
     styles = clap_styles(),
     propagate_version = true
@@ -171,7 +171,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum McpCmd {
-    /// Listen on loopback until Ctrl-C or SIGTERM. Requires --vault or AGENTERO_VAULT.
+    /// Listen on loopback until Ctrl-C or SIGTERM. Requires --vault or DOVERO_VAULT.
     Serve(commands::mcp::ServeArgs),
 }
 
@@ -270,7 +270,7 @@ enum Commands {
     },
     /// Open a local directory as a Vault in the desktop App.
     ///
-    /// Shorthand: bare `agentero <PATH>` rewrites to this when `<PATH>` looks like
+    /// Shorthand: bare `dovero <PATH>` rewrites to this when `<PATH>` looks like
     /// a directory path and is not a known subcommand.
     Open {
         /// Local directory to open (absolute, relative, or `~`).
@@ -282,7 +282,7 @@ enum Commands {
 fn init_logging() {
     // Logs go to stderr so `--json` stdout stays a pure business envelope.
     // Default is quiet (warn+ only): everyday CLI use should not print op start/end.
-    // Opt in: `RUST_LOG=info agentero …` or `RUST_LOG=agentero::op=info,agentero_lib=debug`.
+    // Opt in: `RUST_LOG=info dovero …` or `RUST_LOG=agentero::op=info,agentero_lib=debug`.
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
         .format_timestamp_secs()
         .try_init();
@@ -299,7 +299,7 @@ fn main() -> StdExitCode {
     // no settings store of its own).
     agentero_core::features::paper::import::download::load_institution_proxy_from_settings();
 
-    // `agentero <dir>` → `agentero open <dir>` before clap (subcommand names win).
+    // `dovero <dir>` → `dovero open <dir>` before clap (subcommand names win).
     let argv = args_rewrite::rewrite_path_shorthand(std::env::args_os().collect());
 
     // Apply color choice before parse so `--help` / usage errors use the same styles.
@@ -318,7 +318,7 @@ fn main() -> StdExitCode {
         Err(err) => err.exit(),
     };
 
-    // Honor AGENTERO_OUTPUT when -o / --json not set explicitly via env default later.
+    // Honor DOVERO_OUTPUT (or legacy AGENTERO_OUTPUT) when -o / --json not set explicitly.
     let format = resolve_format(&cli);
     // JSON must never carry ANSI; text paints when --color allows + TTY (auto).
     let style = match format {
@@ -432,12 +432,11 @@ fn resolve_format(cli: &Cli) -> OutputFormat {
     if matches!(cli.output, OutputFormat::Json) {
         return OutputFormat::Json;
     }
-    match std::env::var("AGENTERO_OUTPUT")
-        .unwrap_or_default()
-        .to_ascii_lowercase()
-        .as_str()
+    match resolve::env_var_with_legacy("DOVERO_OUTPUT", "AGENTERO_OUTPUT")
+        .map(|(_, val)| val.to_ascii_lowercase())
+        .as_deref()
     {
-        "json" => OutputFormat::Json,
+        Some("json") => OutputFormat::Json,
         _ => cli.output,
     }
 }
@@ -492,7 +491,7 @@ mod ops_contract {
     #[test]
     fn stable_ops_cli_paths_match_registered_commands() {
         let root = Cli::command();
-        assert_eq!(root.get_name(), "agentero");
+        assert_eq!(root.get_name(), "dovero");
         for op in ops::all() {
             if op.stability != OpStability::Stable {
                 continue;
@@ -508,7 +507,7 @@ mod ops_contract {
             let segments: Vec<&str> = cli.split_whitespace().collect();
             assert_eq!(
                 segments.first().copied(),
-                Some("agentero"),
+                Some("dovero"),
                 "{} cli {cli}",
                 op.id
             );
@@ -525,7 +524,7 @@ mod ops_contract {
         let root = Cli::command();
         assert!(
             clap_has_path(&root, &["mcp", "serve"]),
-            "agentero mcp serve is not registered"
+            "dovero mcp serve is not registered"
         );
     }
 
@@ -535,7 +534,7 @@ mod ops_contract {
         for sub in ["list", "add", "remove", "refresh", "items", "read"] {
             assert!(
                 clap_has_path(&root, &["feed", sub]),
-                "agentero feed {sub} is not registered"
+                "dovero feed {sub} is not registered"
             );
         }
     }
@@ -546,7 +545,7 @@ mod ops_contract {
         for sub in ["upsert-file", "seed-bake", "seed-import"] {
             assert!(
                 clap_has_path(&root, &["collection", sub]),
-                "agentero collection {sub} is not registered"
+                "dovero collection {sub} is not registered"
             );
         }
     }

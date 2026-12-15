@@ -137,8 +137,16 @@ pub fn get(id: &str) -> Option<&'static OpSpec> {
     if id.is_empty() {
         return None;
     }
+    let normalized_cli = id
+        .strip_prefix("agentero ")
+        .map(|rest| format!("dovero {rest}"));
     catalog().iter().find(|op| {
-        op.id == id || op.mcp_tool.as_deref() == Some(id) || op.cli.as_deref() == Some(id)
+        op.id == id
+            || op.mcp_tool.as_deref() == Some(id)
+            || op.cli.as_deref() == Some(id)
+            || normalized_cli
+                .as_deref()
+                .is_some_and(|cli| op.cli.as_deref() == Some(cli))
     })
 }
 
@@ -247,9 +255,11 @@ mod tests {
         let mcp = mcp_invariants_markdown();
         assert!(mcp.contains("agentero://vault"));
         // MCP readers may have no shell on the server host (issue #1141).
+        assert!(!mcp.contains("dovero describe"));
         assert!(!mcp.contains("agentero describe"));
         assert!(!mcp.contains("--json"));
         assert!(!mcp.contains("--yes"));
+        assert!(!common.contains("dovero "));
         assert!(!common.contains("agentero "));
     }
 
@@ -427,6 +437,7 @@ mod tests {
     fn get_still_resolves_id_mcp_and_cli_aliases() {
         assert_eq!(get("paper.list").unwrap().id, "paper.list");
         assert_eq!(get("paper_list").unwrap().id, "paper.list");
+        assert_eq!(get("dovero paper list").unwrap().id, "paper.list");
         assert_eq!(get("agentero paper list").unwrap().id, "paper.list");
         assert_eq!(get("file_read").unwrap().id, "file.read");
         assert_eq!(get("paper_move").unwrap().id, "paper.move");

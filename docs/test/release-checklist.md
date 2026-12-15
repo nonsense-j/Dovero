@@ -71,7 +71,7 @@ cargo test -p agentero-core -p agentero-cli
 | # | 界面 | 操作 | 预期 | 结果 |
 |---|---|---|---|---|
 | 0.3.1 | 系统 | 安装本次产物并首次启动 | 无崩溃、无白屏；进入**欢迎页**。Linux 在 22.04+ 验收 | ☐ |
-| 0.3.1b | 终端 | 检查产物不含 CLI（macOS：`ls Agentero.app/Contents/MacOS/ | grep agentero-cli`；Windows：安装目录 `dir agentero-cli*`） | 应**无**任何 agentero-cli 文件（不内置真二进制，也不再有占位 stub；#320） | ☐ |
+| 0.3.1b | 终端 | 检查产物不含 CLI（macOS：`ls Dovero.app/Contents/MacOS/ | grep dovero-cli`；Windows：安装目录 `dir dovero-cli*`） | 应**无**任何 dovero-cli 文件（不内置真二进制，也不再有占位 stub；#320） | ☐ |
 | 0.3.2 | 欢迎页 | 不打开 Vault，空看界面 | 同一行有 Create / Open / Open remote / Migrate from Zotero + Recent 列表；无大段说明文案 | ☐ |
 | 0.3.3 | 设置 → 关于 | 已安装旧版时检查已发布新版，点「安装并重启」 | 有新版提示、下载进度；重启后 About 显示新版本 | ☐ |
 | 0.3.3b | 主窗口 | 应用跨多个 Release 长期驻留后点标题栏「新版本」标签 | 安装的是最新版而非驻留期间缓存的旧版（安装前 re-check；#481） | ☐ |
@@ -429,13 +429,13 @@ cargo test -p agentero-core -p agentero-cli
 
 ```bash
 # 使用本机构建或 Release 二进制
-agentero vault create /tmp/agentero-cli-vault
-agentero --vault /tmp/agentero-cli-vault paper list --json
+dovero vault create /tmp/dovero-cli-vault
+dovero --vault /tmp/dovero-cli-vault paper list --json
 ```
 
 | # | 界面 | 操作 | 预期 | 结果 |
 |---|---|---|---|---|
-| 13.1 | 终端 | `agentero --version` | 版本与发布一致 | ☐ |
+| 13.1 | 终端 | `dovero --version`（Windows：`dovero-cli --version`） | 版本与发布一致 | ☐ |
 | 13.2 | 终端 | `vault create <空目录>` | 脚手架与 GUI Create 一致（含 catalog） | ☐ |
 | 13.3 | 终端 | `vault list --json` | JSON 可解析；退出码 0 | ☐ |
 | 13.4 | 终端 | `tree`；`paper list --json` | 与 catalog 一致 | ☐ |

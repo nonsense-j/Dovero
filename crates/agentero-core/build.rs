@@ -142,12 +142,12 @@ fn collect_skill_files(
         }
 
         let (vault_rel, cfg) = match rel_to_skills.as_str() {
-            "agentero-cli/SKILL-windows.md" => (
-                ".agents/skills/agentero-cli/SKILL.md".to_string(),
+            "dovero-cli/SKILL-windows.md" => (
+                ".agents/skills/dovero-cli/SKILL.md".to_string(),
                 Some("windows"),
             ),
-            "agentero-cli/SKILL.md" => (
-                ".agents/skills/agentero-cli/SKILL.md".to_string(),
+            "dovero-cli/SKILL.md" => (
+                ".agents/skills/dovero-cli/SKILL.md".to_string(),
                 Some("not(windows)"),
             ),
             _ => (format!(".agents/skills/{rel_to_skills}"), None),

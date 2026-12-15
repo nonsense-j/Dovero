@@ -20,6 +20,22 @@ pub struct GlobalOpts {
     pub style: Style,
 }
 
+/// Read a primary `DOVERO_*` environment variable, falling back to its legacy `AGENTERO_*` name.
+pub fn env_var_with_legacy(
+    primary: &'static str,
+    legacy: &'static str,
+) -> Option<(&'static str, String)> {
+    for key in [primary, legacy] {
+        if let Ok(env) = std::env::var(key) {
+            let trimmed = env.trim();
+            if !trimmed.is_empty() {
+                return Some((key, trimmed.to_string()));
+            }
+        }
+    }
+    None
+}
+
 impl GlobalOpts {
     pub fn translator_base_url(&self) -> Option<String> {
         if let Some(u) = &self.translator_url {
@@ -28,11 +44,10 @@ impl GlobalOpts {
                 return Some(t.to_string());
             }
         }
-        if let Ok(env) = std::env::var("AGENTERO_TRANSLATOR_URL") {
-            let t = env.trim();
-            if !t.is_empty() {
-                return Some(t.to_string());
-            }
+        if let Some((_, val)) =
+            env_var_with_legacy("DOVERO_TRANSLATOR_URL", "AGENTERO_TRANSLATOR_URL")
+        {
+            return Some(val);
         }
         config::load()
             .ok()
@@ -59,15 +74,11 @@ pub fn resolve_vault(globals: &GlobalOpts) -> Result<PathBuf, CliError> {
         });
     }
 
-    // 2. AGENTERO_VAULT
-    if let Ok(env) = std::env::var("AGENTERO_VAULT") {
-        let t = env.trim();
-        if !t.is_empty() {
-            let p = PathBuf::from(t);
-            return canonicalize_existing(&p).map_err(|_| {
-                CliError::vault_not_found(format!("AGENTERO_VAULT is not a directory: {t}"))
-            });
-        }
+    // 2. DOVERO_VAULT (or legacy AGENTERO_VAULT)
+    if let Some((key, val)) = env_var_with_legacy("DOVERO_VAULT", "AGENTERO_VAULT") {
+        let p = PathBuf::from(&val);
+        return canonicalize_existing(&p)
+            .map_err(|_| CliError::vault_not_found(format!("{key} is not a directory: {val}")));
     }
 
     // 3. Walk up from cwd
@@ -93,7 +104,7 @@ pub fn resolve_vault(globals: &GlobalOpts) -> Result<PathBuf, CliError> {
     }
 
     Err(CliError::vault_not_found(
-        "could not resolve vault (pass --vault, set AGENTERO_VAULT, or cd into a vault)",
+        "could not resolve vault (pass --vault, set DOVERO_VAULT, or cd into a vault)",
     ))
 }
 
@@ -116,7 +127,7 @@ fn canonicalize_existing(p: &Path) -> Result<PathBuf, CliError> {
     Ok(agentero_core::fs::canonicalize_best_effort(&abs))
 }
 
-/// True if path looks like an Agentero vault root.
+/// True if path looks like a Dovero vault root.
 pub fn looks_like_vault(root: &Path) -> bool {
     let catalog = root.join(".agentero").join("catalog.sqlite");
     if catalog.is_file() {

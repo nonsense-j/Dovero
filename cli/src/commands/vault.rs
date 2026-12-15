@@ -1,4 +1,4 @@
-//! `agentero vault *`
+//! `dovero vault *`
 
 use crate::config;
 use crate::error::CliError;
@@ -108,7 +108,7 @@ fn list(globals: &GlobalOpts) -> Result<Value, CliError> {
     if lines.is_empty() {
         lines.push(
             style
-                .dim("No known vaults. Use `agentero vault create <PATH>` to record one.")
+                .dim("No known vaults. Use `dovero vault create <PATH>` to record one.")
                 .to_string(),
         );
     }

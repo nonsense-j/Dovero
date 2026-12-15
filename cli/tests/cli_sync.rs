@@ -1,4 +1,4 @@
-//! Offline integration tests for `agentero sync` (no network): config
+//! Offline integration tests for `dovero sync` (no network): config
 //! resolution, unconfigured errors and the secret-channel guard. The engine
 //! itself (merge / conflicts / resume) is covered by the in-memory-store
 //! tests in `agentero-core::features::sync`.
@@ -10,7 +10,7 @@ use std::path::Path;
 use tempfile::tempdir;
 
 fn agentero() -> assert_cmd::Command {
-    cargo_bin_cmd!("agentero-cli")
+    cargo_bin_cmd!("dovero-cli")
 }
 
 fn create_vault(dir: &Path) {
@@ -89,7 +89,7 @@ fn sync_configure_never_prompts_or_leaks_secret_guidance_in_json_mode() {
         .assert()
         .code(1)
         .stdout(predicate::str::contains("\"code\":\"sync_config_invalid\""))
-        .stdout(predicate::str::contains("AGENTERO_SYNC_ACCESS_KEY"));
+        .stdout(predicate::str::contains("DOVERO_SYNC_ACCESS_KEY"));
 }
 
 #[test]

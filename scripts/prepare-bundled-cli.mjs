@@ -1,5 +1,5 @@
 /**
- * Build the headless CLI (`agentero-cli` cargo bin) and copy it into
+ * Build the headless CLI (`dovero-cli` cargo bin) and copy it into
  * `src-tauri/binaries` (dev discovery for Settings → Install CLI) and next to
  * the GUI binary in `target/{debug,release}`.
  *
@@ -37,7 +37,7 @@ const triple = process.env.TAURI_ENV_TARGET_TRIPLE || hostTriple();
 
 const outDir = path.join(root, "src-tauri", "binaries");
 fs.mkdirSync(outDir, { recursive: true });
-const dest = path.join(outDir, `agentero-cli-${triple}${ext}`);
+const dest = path.join(outDir, `dovero-cli-${triple}${ext}`);
 
 const profile = release ? "release" : "debug";
 console.log(
@@ -48,7 +48,7 @@ execSync(`cargo build -p agentero-cli${release ? " --release" : ""}`, {
 	stdio: "inherit",
 });
 
-const src = path.join(root, "target", profile, `agentero-cli${ext}`);
+const src = path.join(root, "target", profile, `dovero-cli${ext}`);
 if (!fs.existsSync(src)) {
 	console.error(`[prepare-bundled-cli] missing ${src}`);
 	process.exit(1);

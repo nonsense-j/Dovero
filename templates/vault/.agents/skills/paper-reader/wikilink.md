@@ -3,7 +3,7 @@
 使用 wikilinks 连接 vault 中已经存在的知识。链接是可导航关系，
 不是给每个技术词加装饰。
 
-- 添加链接前，用 `agentero paper list --json` 或直接检查 Vault 文件，确认目标存在。
+- 添加链接前，用 `dovero paper list --json` 或直接检查 Vault 文件，确认目标存在。
 - 链接 catalog 中的论文时，使用 canonical Vault-relative target，
   例如 `[[papers/nlp/1706.03762/NOTES|Attention Is All You Need]]`。
 - 链接已有概念笔记时使用路径，例如

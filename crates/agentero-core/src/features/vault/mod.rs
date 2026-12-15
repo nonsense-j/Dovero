@@ -359,7 +359,7 @@ mod tests {
         assert!(dir.join(".agents/README.md").is_file());
         assert!(dir.join(".agents/skills/README.md").is_file());
         assert!(dir.join(".agents/skills/paper-reader/SKILL.md").is_file());
-        assert!(dir.join(".agents/skills/agentero-cli/SKILL.md").is_file());
+        assert!(dir.join(".agents/skills/dovero-cli/SKILL.md").is_file());
         assert!(dir.join(".agents/skills/openui-blocks/SKILL.md").is_file());
         assert!(dir.join(".agents/skills/idea-evaluator/SKILL.md").is_file());
         assert!(dir
@@ -408,30 +408,30 @@ mod tests {
     }
 
     #[test]
-    fn agentero_cli_skill_matches_host_platform() {
+    fn dovero_cli_skill_matches_host_platform() {
         let (_, content) = bundled_skill_files()
             .iter()
-            .find(|(rel, _)| *rel == ".agents/skills/agentero-cli/SKILL.md")
-            .expect("agentero-cli skill bundled");
+            .find(|(rel, _)| *rel == ".agents/skills/dovero-cli/SKILL.md")
+            .expect("dovero-cli skill bundled");
         #[cfg(windows)]
         {
             assert!(
-                content.contains("agentero-cli.cmd"),
+                content.contains("dovero-cli.cmd"),
                 "Windows variant expected"
             );
             assert!(
-                content.contains("AGENTERO_VAULT"),
+                content.contains("DOVERO_VAULT"),
                 "vault env resolution expected"
             );
         }
         #[cfg(not(windows))]
         {
             assert!(
-                content.contains("~/.local/bin/agentero"),
+                content.contains("~/.local/bin/dovero"),
                 "POSIX variant expected"
             );
             assert!(
-                content.contains("AGENTERO_VAULT"),
+                content.contains("DOVERO_VAULT"),
                 "vault env resolution expected"
             );
         }

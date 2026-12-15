@@ -1,4 +1,4 @@
-//! `agentero describe` — curated op introspection for agents.
+//! `dovero describe` — curated op introspection for agents.
 
 use crate::error::CliError;
 use crate::output::to_value;
@@ -65,7 +65,7 @@ pub fn run(op: Option<&str>, globals: &GlobalOpts) -> Result<Value, CliError> {
             None => {
                 let suggestions = ops::suggest(id);
                 let hint = if suggestions.is_empty() {
-                    format!("unknown op '{id}' — run `agentero describe --json` for the catalog")
+                    format!("unknown op '{id}' — run `dovero describe --json` for the catalog")
                 } else {
                     format!(
                         "unknown op '{id}' — did you mean: {}?",

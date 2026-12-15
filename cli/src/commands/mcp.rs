@@ -1,4 +1,4 @@
-//! `agentero mcp serve` — foreground Streamable HTTP MCP for one local vault.
+//! `dovero mcp serve` — foreground Streamable HTTP MCP for one local vault.
 //!
 //! Same tools as the desktop listener (`agentero-mcp`). Loopback only: there
 //! is no authentication. Reach it from another machine with an SSH local
@@ -92,14 +92,11 @@ fn require_explicit_vault(globals: &GlobalOpts) -> Result<PathBuf, CliError> {
     if let Some(path) = &globals.vault_flag {
         return canonical_dir(path);
     }
-    if let Ok(env) = std::env::var("AGENTERO_VAULT") {
-        let trimmed = env.trim();
-        if !trimmed.is_empty() {
-            return canonical_dir(Path::new(trimmed));
-        }
+    if let Some((_, val)) = crate::resolve::env_var_with_legacy("DOVERO_VAULT", "AGENTERO_VAULT") {
+        return canonical_dir(Path::new(&val));
     }
     Err(CliError::usage(
-        "mcp serve requires --vault or AGENTERO_VAULT",
+        "mcp serve requires --vault or DOVERO_VAULT",
     ))
 }
 

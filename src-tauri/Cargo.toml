@@ -21,7 +21,7 @@ crate-type = ["rlib"]
 name = "agentero"
 path = "src/main.rs"
 # The desktop GUI binary needs the desktop stack; headless builds
-# (`--no-default-features`, e.g. for agentero-cli) skip it.
+# (`--no-default-features`, e.g. for dovero-cli) skip it.
 required-features = ["desktop"]
 
 [features]
@@ -125,7 +125,7 @@ tauri-plugin-window-state = { version = "2", optional = true }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow"] }
 
 # Windows CLI install: add the shim dir to the user PATH (HKCU\Environment) so
-# new terminals can run `agentero-cli` without manual setup.
+# new terminals can run `dovero-cli` without manual setup.
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 roxmltree = "0.20"

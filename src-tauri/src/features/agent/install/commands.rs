@@ -33,7 +33,8 @@ pub async fn cli_install_command<R: Runtime>(app: AppHandle<R>) -> ApiResult<Cli
     if let Err(e) = install_shim(&binary, &shim) {
         return map_err(e);
     }
-    // Windows: register the shim dir on the user PATH so `agentero-cli` works in
+    super::cleanup_legacy_agentero_cli_artifacts();
+    // Windows: register the shim dir on the user PATH so `dovero-cli` works in
     // new terminals without manual setup. Non-fatal — the message below then
     // still points the user at the directory to add.
     if let Err(e) = add_shim_dir_to_user_path() {
@@ -88,6 +89,7 @@ fn run_uninstall<R: Runtime>(app: &AppHandle<R>) -> Result<CliInstallResult, App
         let _ = std::fs::remove_file(&managed);
     }
     remove_managed_pdfium();
+    super::cleanup_legacy_agentero_cli_artifacts();
     let _ = std::fs::remove_dir(managed_cli_dir());
     // Windows: best-effort removal of the shim dir from the user PATH.
     if let Err(e) = remove_shim_dir_from_user_path() {

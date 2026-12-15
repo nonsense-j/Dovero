@@ -11,8 +11,9 @@ pub const VAULT_NAME: &str = "vault";
 pub const INVARIANTS_URI: &str = "agentero://agent-invariants";
 pub const INVARIANTS_NAME: &str = "agent-invariants";
 
-pub const SKILL_URI: &str = "agentero://skills/agentero-cli";
-pub const SKILL_NAME: &str = "agentero-cli-skill";
+pub const SKILL_URI: &str = "agentero://skills/dovero-cli";
+pub const LEGACY_SKILL_URI: &str = "agentero://skills/agentero-cli";
+pub const SKILL_NAME: &str = "dovero-cli-skill";
 
 pub fn vault_markdown(ctrl: &McpController) -> String {
     let listed = ctrl.vault_list();
@@ -49,7 +50,7 @@ pub fn vault_markdown(ctrl: &McpController) -> String {
                 .map(|v| v.to_string())
                 .unwrap_or_else(|| "unknown".into());
             format!(
-                "# Agentero vault\n\n\
+                "# Dovero vault\n\n\
                  - **path**: `{}`\n\
                  - **schemaVersion**: {schema}\n\
                  - **papers**: {papers_n}\n\
@@ -64,9 +65,9 @@ pub fn vault_markdown(ctrl: &McpController) -> String {
             )
         }
         Err(_) => format!(
-            "# Agentero vault\n\nNo local vault is open. Open a vault in Agentero, or start `agentero mcp serve --vault <PATH>`.\n\n\
+            "# Dovero vault\n\nNo local vault is open. Open a vault in Dovero, or start `dovero mcp serve --vault <PATH>`.\n\n\
              ## Known vaults\n\n{known}\n\n\
-             Pass a known path as `vault` to tools that accept it, or open the vault in Agentero.\n"
+             Pass a known path as `vault` to tools that accept it, or open the vault in Dovero.\n"
         ),
     }
 }
@@ -86,9 +87,9 @@ pub fn skill_markdown() -> String {
     vault::bundled_skill_files()
         .iter()
         .find_map(|(rel, content)| {
-            (*rel == ".agents/skills/agentero-cli/SKILL.md").then_some(*content)
+            (*rel == ".agents/skills/dovero-cli/SKILL.md").then_some(*content)
         })
-        .expect("agentero-cli skill bundled")
+        .expect("dovero-cli skill bundled")
         .to_string()
 }
 
@@ -96,7 +97,7 @@ pub fn read(uri: &str, ctrl: &McpController) -> Option<(String, &'static str)> {
     match uri {
         VAULT_URI => Some((vault_markdown(ctrl), "text/markdown")),
         INVARIANTS_URI => Some((invariants_markdown(), "text/markdown")),
-        SKILL_URI => Some((skill_markdown(), "text/markdown")),
+        SKILL_URI | LEGACY_SKILL_URI => Some((skill_markdown(), "text/markdown")),
         _ => None,
     }
 }

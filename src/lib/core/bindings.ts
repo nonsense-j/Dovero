@@ -2457,7 +2457,7 @@ export type CliInstallStatus = {
 	preferredBinOnPath: boolean,
 	/**  Whether a `brew` executable is available (PATH or standard Homebrew roots). */
 	brewAvailable: boolean,
-	/**  Command users type after install (`agentero-cli` on Windows, `agentero` elsewhere). */
+	/**  Command users type after install (`dovero-cli` on Windows, `dovero` elsewhere). */
 	commandName: string,
 	/**  Human-readable note (e.g. PATH hint). */
 	message: string | null,

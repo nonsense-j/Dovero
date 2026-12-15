@@ -762,7 +762,7 @@ fn ensure_pdfium_loaded() -> Result<(), String> {
     if tried.is_empty() {
         return liteparse_pdfium::pdfium_sys::dynamic::load_default().map_err(|error| {
             format!(
-                "{error}. Place {} next to the agentero executable",
+                "{error}. Place {} next to the dovero executable",
                 pdfium_library_file_name()
             )
         });
@@ -1579,9 +1579,9 @@ mod tests {
         let app_lib = app_dir.join("pdfium").join(name);
         fs::write(&app_lib, b"pdfium").unwrap();
         let exe_name = if cfg!(windows) {
-            "agentero.exe"
+            "dovero.exe"
         } else {
-            "agentero"
+            "dovero"
         };
         let app_exe = app_dir.join(exe_name);
         let cli_exe = cli_dir.join(exe_name);

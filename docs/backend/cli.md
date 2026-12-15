@@ -7,7 +7,7 @@ Headless Vault / Catalog / Wiki 接口；**不含** BYOA / paper-reader。
 - 目录：`cli/`（crate `agentero-cli`）
 - path 依赖 `agentero-core` 与 `agentero-mcp`（**不**依赖 `agentero_lib`，依赖树无 tauri/wry/tao）：`features::{vault,catalog,import,wiki,zotero,feeds,translate,doctor,trash,pdf_locate,open_request,sync}` + 顶层 `{error,fs}`。`agentero mcp serve` 与桌面端共用 `agentero-mcp` 的工具面
 - 可选同版本 CLI 安装（不随桌面安装包打入，减小体积 [#285](https://github.com/poco-ai/Agentero/issues/285)；open/deep-link 仍见 [#165](https://github.com/poco-ai/Agentero/issues/165) / [#166](https://github.com/poco-ai/Agentero/issues/166)）
-  - 设置 → 关于：**安装 CLI** 从 GitHub Release 下载与 App **同版本** 的 `agentero-cli-{ver}-{triple}` 归档，校验 `.sha256` 后写入用户目录并创建 PATH shim。POSIX 写 `~/.local/bin/agentero` 软链（不静默改 shell rc）；Windows 写 `agentero-cli.cmd` 并**自动把安装目录加入用户 PATH**（`HKCU\Environment`，广播 `WM_SETTINGCHANGE`，无需重启，新开终端即可用 `agentero-cli`）。下载 404 的错误文案会带上完整资产 URL（含宿主 triple），架构/版本不匹配时自解释；`CliInstallStatus.commandName` 供前端按平台展示验证命令
+  - 设置 → 关于：**安装 CLI** 从 GitHub Release 下载与 App **同版本** 的 `dovero-cli-{ver}-{triple}` 归档，校验 `.sha256` 后写入用户目录并创建 PATH shim。POSIX 写 `~/.local/bin/dovero` 软链（不静默改 shell rc）；Windows 写 `dovero-cli.cmd` 并**自动把安装目录加入用户 PATH**（`HKCU\Environment`，广播 `WM_SETTINGCHANGE`，无需重启，新开终端即可用 `dovero-cli`）。下载 404 的错误文案会带上完整资产 URL（含宿主 triple），架构/版本不匹配时自解释；`CliInstallStatus.commandName` 供前端按平台展示验证命令
   - 独立 CLI 归档仍随每次 Release 发布，供无桌面的 headless 机器使用；macOS 亦可通过 Homebrew tap `poco-ai/agentero` 安装 headless CLI
   - **更新后自动同步**：应用内更新只替换 GUI 包；更新重启后的新进程在 main window 启动时检测已安装 shim（`installed && !shimCurrent`，见 `syncInstalledCliWithApp`），自动重新下载同版本 CLI 并刷新 shim（Host 按编译期 App 版本下载校验，旧进程无法预装新版 CLI，故只能在新进程里同步）。Release 的桌面包与 CLI 归档独立上传，首次请求暂未命中或网络短暂失败时会在 15 秒、60 秒后重试；只对已有 CLI 生效，未安装 CLI 的用户不会被自动安装。成功静默，最终失败 `notifyError` Toast；dev 环境跳过
 
@@ -45,7 +45,7 @@ agentero describe paper.list --json
 agentero describe paper_list --json   # MCP tool 名亦可
 ```
 
-未知 id 返回 `usage`，并尽量提示相近 op。Skill `agentero-cli`（v16+）按**任务分支**写协议（已知 path 的问答直接读文件；探索才 `paper list`；`describe` 仅在 flag 未知时用；`set-read` 只在 paper-reader / 显式标已读后），细节仍以本命令为准。
+未知 id 返回 `usage`，并尽量提示相近 op。Skill `dovero-cli`（v21+）按**任务分支**写协议（已知 path 的问答直接读文件；探索才 `paper list`；`describe` 仅在 flag 未知时用；`set-read` 只在 paper-reader / 显式标已读后），细节仍以本命令为准。
 
 `paper list --json` 默认每行只含 `id/path/title`；用 `--fields year,date,tags,abstract,…`（逗号分隔、可重复）按需加字段，或 `--full` 输出完整 `PaperRecord`。未知字段报 `usage` 错误并列出合法字段。text 表格不受 `--fields` 影响，其 DATE 列显示 `date`（缺失时回退 `year`）。
 
@@ -67,9 +67,9 @@ agentero layout get  papers/demo figure-3 --json
 
 # 按区域钉批注（bbox 归一，页面尺寸由 PDF 引擎测量）
 agentero mark add papers/demo --region figure-3 --comment "核心图" --json
-agentero mark add papers/demo --region formula-p3-… --question "推导？" --json
-agentero mark list papers/demo --json
-agentero mark delete papers/demo <id> -y --json
+dovero mark add papers/demo --region formula-p3-… --question "推导？" --json
+dovero mark list papers/demo --json
+dovero mark delete papers/demo <id> -y --json
 ```
 
 Mark id 是 nanoid，字母表含 `-`，约 1/64 的 id 以 `-` 开头。`mark get` / `mark update` / `mark delete` 的 id 位置参数按 `allow_hyphen_values` 接收，无需 `--` 分隔。
@@ -101,17 +101,17 @@ agentero mark add papers/demo --kind highlight --quote "we propose a novel …" 
   --page 3 --comment "核心贡献" --mark-color yellow --json
 
 # 同句多处命中：--page 过滤、--match-index 选第几处、--all 全标
-agentero mark add papers/demo --kind highlight --quote "attention" --all --json
+dovero mark add papers/demo --kind highlight --quote "attention" --all --json
 
 # 钉翻译（免费 MT）/ 提问壳
-agentero mark add papers/demo --kind translate --quote "…" --to zh-CN --json
-agentero mark add papers/demo --kind ask --quote "…" --question "为什么？" --json
+dovero mark add papers/demo --kind translate --quote "…" --to zh-CN --json
+dovero mark add papers/demo --kind ask --quote "…" --question "为什么？" --json
 
 # 改评论 / 改颜色
-agentero mark update papers/demo <id> --comment "改过的批注" --mark-color green --json
+dovero mark update papers/demo <id> --comment "改过的批注" --mark-color green --json
 
 # 纯文本翻译，不落 mark
-agentero translate "Hello world" --to zh-CN --json
+dovero translate "Hello world" --to zh-CN --json
 ```
 
 | 落盘 | 内容 |
@@ -134,7 +134,7 @@ zh 目标走并行竞速）；商业 BYOK Key 只在桌面 settings 里，CLI �
 
 ```bash
 # CLI 只依赖 agentero-core（tauri 无关），headless 构建不走 tauri-build。
-# 桌面安装包不内置 CLI（`externalBin` 只有插件 worker，不含 agentero-cli；安装目录不会出现占位 agentero-cli.exe）；
+# 桌面安装包不内置 CLI（`externalBin` 只有插件 worker，不含 dovero-cli；安装目录不会出现占位 dovero-cli.exe）；
 # 开发机可选跑下面命令把真二进制放进 src-tauri/binaries，让 设置 → 安装 CLI 走本地路径：
 pnpm cli:bundle
 cargo build -p agentero-cli
@@ -147,11 +147,11 @@ cargo test -p agentero-cli
 
 ### Vault 列表
 
-`agentero vault create <PATH>` 会把 Vault 绝对路径记录到共享配置目录中的 `agentero/config.toml` 的 `known_vaults` 数组中（去重追加）。路径统一经 core `paths` 解析：优先 `$XDG_CONFIG_HOME`，Unix 默认 `~/.config`，Windows 默认 `%APPDATA%`。`agentero vault list` 可列出这些已知 Vault，并标出当前 `default_vault`：
+`dovero vault create <PATH>` 会把 Vault 绝对路径记录到共享配置目录中的 `dovero/config.toml` 的 `known_vaults` 数组中（去重追加）。路径统一经 core `paths` 解析：优先 `$XDG_CONFIG_HOME`，Unix 默认 `~/.config`，Windows 默认 `%APPDATA%`。`dovero vault list` 可列出这些已知 Vault，并标出当前 `default_vault`：
 
 ```bash
-agentero vault list
-agentero vault list --json
+dovero vault list
+dovero vault list --json
 ```
 
 该配置与 GUI 设置隔离，可直接编辑 `config.toml`：
@@ -170,11 +170,11 @@ known_vaults = ["/Users/philfan/l/paper", "/Users/philfan/l/video-acc"]
 `version` 仍是 `1`。`table query|upsert|update-cells` 与桌面网格共用 `src/lib/research-table/model.ts` 的文件模式，直接改 Vault 里的 `*.table.json`。没有 SQLite 索引，也没有全表搜索。查询按文件中的存储顺序返回，单元格用字段名而不是字段 ID。
 
 ```bash
-agentero table query data/run.table.json --json
-agentero table query data/run.table.json --field 容量 --equals 2.5 --json
-agentero table update-cells data/run.table.json --expected-revision 3 \
+dovero table query data/run.table.json --json
+dovero table query data/run.table.json --field 容量 --equals 2.5 --json
+dovero table update-cells data/run.table.json --expected-revision 3 \
   --data '{"cells":[{"registryId":"ID-0001","field":"容量","value":2.5}]}' --json
-agentero table upsert data/run.table.json --expected-revision 4 --idempotency-key batch-1 \
+dovero table upsert data/run.table.json --expected-revision 4 --idempotency-key batch-1 \
   --data '{"rows":[{"values":{"样品":"A"}}]}' --json
 ```
 
@@ -186,13 +186,13 @@ agentero table upsert data/run.table.json --expected-revision 4 --idempotency-ke
 
 ```bash
 # 关键词 + 分类 + 日期窗口
-agentero discover arxiv -k agent -k "world model" -c cs.AI --since 2026-08-01 --until 2026-08-07 --json
+dovero discover arxiv -k agent -k "world model" -c cs.AI --since 2026-08-01 --until 2026-08-07 --json
 
 # 只看某分类当天最新（无关键词时按提交日期新→旧）
-agentero discover arxiv -c cs.LG --top 20 --max-candidates 200 --json
+dovero discover arxiv -c cs.LG --top 20 --max-candidates 200 --json
 
 # 多关键词按 OR 合并（任一词命中即可，雷达式广召回；默认 AND 会收窄到须全词命中）
-agentero discover arxiv -k dance -k choreography --match any --top 20 --json
+dovero discover arxiv -k dance -k choreography --match any --top 20 --json
 ```
 
 | 参数 | 说明 |
@@ -205,7 +205,7 @@ agentero discover arxiv -k dance -k choreography --match any --top 20 --json
 | `--max-candidates` | 排序前抓取的候选上限（默认 100，封顶 200） |
 | `--out` | 把完整短名单 JSON 写到文件 |
 | `--no-dedup` | 关闭「已入库去重」 |
-| `--embed-base` / `--embed-model` | 给 OpenAI 兼容 embeddings Base URL + 模型 id，启用**可选**语义加权；key 读 `AGENTERO_EMBEDDING_API_KEY`（不走 argv） |
+| `--embed-base` / `--embed-model` | 给 OpenAI 兼容 embeddings Base URL + 模型 id，启用**可选**语义加权；key 读 `DOVERO_EMBEDDING_API_KEY`（兼容 `AGENTERO_EMBEDDING_API_KEY`，不走 argv） |
 | `--semantic-weight` | 语义余弦加到词法分的权重（默认 1.0） |
 
 - **至少给一个 `--keyword` 或 `--category`**，否则报 `usage`（只给日期会扫无界切片）。
@@ -221,36 +221,36 @@ agentero discover arxiv -k dance -k choreography --match any --top 20 --json
 
 ```bash
 # 订阅（首抓一次），随后交给定时任务
-agentero feed add https://huggingface.co/blog/feed.xml --json
-agentero feed add https://example.com/ --title "Example blog" --json
+dovero feed add https://huggingface.co/blog/feed.xml --json
+dovero feed add https://example.com/ --title "Example blog" --json
 
 # 定时拉取：只抓 15 分钟内没抓过的（ETag/Last-Modified 命中 304 时不重写条目）
-agentero feed refresh --stale --json
+dovero feed refresh --stale --json
 # 单个源同样可以加 --stale：只在超过 15 分钟时才抓
-agentero feed refresh --id <sub-id> --stale --json
+dovero feed refresh --id <sub-id> --stale --json
 
 # 消费：未读条目（脚本请始终加 --json）
-agentero feed items --filter unread --limit 20 --json
+dovero feed items --filter unread --limit 20 --json
 # 只有带 DOI / paper_url 的条目
-agentero feed items --filter paper --json
+dovero feed items --filter paper --json
 
 # 处理完标记已读，避免下轮重复消费
-agentero feed read <item-id> --json
-agentero feed read <item-id> --unread --json
+dovero feed read <item-id> --json
+dovero feed read <item-id> --unread --json
 
 # 管理
-agentero feed list --json
-agentero feed remove <sub-id> -y --json
+dovero feed list --json
+dovero feed remove <sub-id> -y --json
 ```
 
-- **定时拉取推荐做法**：cron / launchd 每 15–30 分钟跑 `agentero feed refresh --stale --json`，再用 `feed items --filter unread --json` 增量消费；`stale` 阈值（15 分钟）与桌面端自动刷新一致，`--stale` 也适用于 `--id <sub-id>`（只在该源超过 15 分钟时刷新）。单源失败只记到该源的 `lastError`，不中断整批（结果里 `failed` 计数 + `subscriptions[].lastError`）。
+- **定时拉取推荐做法**：cron / launchd 每 15–30 分钟跑 `dovero feed refresh --stale --json`，再用 `feed items --filter unread --json` 增量消费；`stale` 阈值（15 分钟）与桌面端自动刷新一致，`--stale` 也适用于 `--id <sub-id>`（只在该源超过 15 分钟时刷新）。单源失败只记到该源的 `lastError`，不中断整批（结果里 `failed` 计数 + `subscriptions[].lastError`）。
 - `items` 默认剥掉 `contentHtml` / `bodyMarkdown`（重 HTML 省 token），`--full` 恢复；条目默认每源缓存最近 200 条。`--filter` 仅接受 `all` / `unread` / `paper` / `other`，`--limit` 限 `1..=200`，越界由参数解析直接拒绝。
 - 错误码：`feed_duplicate`（URL 已订阅）、`feed_not_found`、`feed_empty`、`feed_parse_error`（feed 不是合法 RSS/Atom/JSON）、`feed_not_found_in_page`、`feed_http_error`（带状态码）、`feed_fetch_failed`、`feed_too_large`；`feed remove` 在非 TTY 且未传 `-y` 时返回 `needs_confirmation`。底层 IO / JSON / SQLite 错误分别以 `io` / `json` / `sqlite` 透传。
 - 桌面端仍负责完整交互面（重命名、置顶、正文解析 `resolve body`、导入论文）；CLI 面只覆盖订阅与消费生命周期（见 [#962](https://github.com/poco-ai/Agentero/issues/962)）。
 
 ## 广场论文池与预置包（`collection`）
 
-`collection *` 是广场 `Paper Collection`（`$XDG_DATA_HOME/agentero/collection.sqlite`）的无头状态查询、清理、批量写入、图谱烘焙与分片预置包导入/导出接口，供维护者发布 `collection-seed-2026` 预置包以及离线导入使用（不依赖 Vault）。CLI 与发布脚本均会自动读取桌面端 `settings.json` 中的 `networkProxyEnabled` + `networkProxyUrl`（自动附带 `127.0.0.1,localhost` 直连绕过）及 `openAlexKey`。
+`collection *` 是广场 `Paper Collection`（`$XDG_DATA_HOME/dovero/collection.sqlite`）的无头状态查询、清理、批量写入、图谱烘焙与分片预置包导入/导出接口，供维护者发布 `collection-seed-2026` 预置包以及离线导入使用（不依赖 Vault）。CLI 与发布脚本均会自动读取桌面端 `settings.json` 中的 `networkProxyEnabled` + `networkProxyUrl`（自动附带 `127.0.0.1,localhost` 直连绕过）及 `openAlexKey`。
 
 ```bash
 # 1. 一键增量更新并发布到 GitHub Release（默认增量 + 自动清理本地与远端旧哈希分片 + 默认上传）
@@ -260,13 +260,13 @@ pnpm collection:seed-publish --no-upload     # 仅本地增量打包，不上传
 pnpm collection:seed-publish --force-clean   # 清空重抓 + 忽略 TTL/已烘焙词全量重跑并发布
 
 # 2. 直接调用 CLI 子命令（支持自定义 --db 路径与 --json 输出）
-agentero collection state --json
-agentero collection clear --scope all -y --json
-agentero collection upsert-file --file batch.json --json
-agentero collection seed-bake --out-dir dist/seed \
+dovero collection state --json
+dovero collection clear --scope all -y --json
+dovero collection upsert-file --file batch.json --json
+dovero collection seed-bake --out-dir dist/seed \
   --llm-base-url https://x666.me/v1 --llm-model ernie-5.5-flash-preview --llm-concurrency 1 --llm-batch-size 8 --json
-agentero collection seed-import --manifest dist/seed/manifest.json --json
-agentero collection seed-import --manifest https://github.com/nonsense-j/Dovero/releases/download/collection-seed-2026/manifest.json --force --json
+dovero collection seed-import --manifest dist/seed/manifest.json --json
+dovero collection seed-import --manifest https://github.com/nonsense-j/Dovero/releases/download/collection-seed-2026/manifest.json --force --json
 ```
 
 | 子命令 | 说明 |
@@ -283,10 +283,10 @@ agentero collection seed-import --manifest https://github.com/nonsense-j/Dovero/
 
 ```bash
 # 默认 parent = papers
-agentero import id 1706.03762 --json
+dovero import id 1706.03762 --json
 
 # 放到指定分类目录（不存在时会自动创建）
-agentero import id 1706.03762 --parent papers/nlp --json
+dovero import id 1706.03762 --parent papers/nlp --json
 ```
 
 `--parent` 是 **vault-relative** 的父目录，最终论文目录名由 resolver 根据论文 ID 决定，不是完全自定义路径。导入成功后会返回 `path`、`id`、`title` 以及 `pdf` / `tex` / `paperMd` 等资源旗标。
@@ -301,13 +301,13 @@ CLI 没有单独的 Cookie 配置命令；在桌面设置页登录并读取 Cook
 
 ```bash
 # 导入单篇本地 PDF（默认 parent = papers，自动识别元数据与规范命名）
-agentero import pdf /path/to/paper.pdf --json
+dovero import pdf /path/to/paper.pdf --json
 
 # 批量导入多篇本地 PDF 到指定分类目录
-agentero import pdf paper1.pdf paper2.pdf --parent papers/nlp --json
+dovero import pdf paper1.pdf paper2.pdf --parent papers/nlp --json
 
 # 跳过元数据识别，直接以文件名派生元数据入库
-agentero import pdf paper.pdf --no-recognize --json
+dovero import pdf paper.pdf --no-recognize --json
 ```
 
 支持一次传入多个文件路径；支持相对路径与绝对路径。
@@ -317,8 +317,8 @@ agentero import pdf paper.pdf --no-recognize --json
 Tag 写入支持桌面端相同的 8 色后缀格式：
 
 ```bash
-agentero paper tag add papers/demo "survey:blue"
-agentero paper tag set papers/demo "nlp:green" "must-read:orange"
+dovero paper tag add papers/demo "survey:blue"
+dovero paper tag set papers/demo "nlp:green" "must-read:orange"
 ```
 
 只有合法颜色后缀会被解析为颜色；例如 `owner:alice` 仍是普通 Tag 名称。
@@ -326,9 +326,9 @@ agentero paper tag set papers/demo "nlp:green" "must-read:orange"
 `@zotero:`（Connector）和 `@arxiv:`（arXiv 学科分类，如 `Computer Science - Machine Learning`）是内部标签，默认不参与论文列表筛选和 Tag 汇总；需要包含它们时传 `--all`：
 
 ```bash
-agentero paper list --tag topic
-agentero paper list --tag "@zotero:imported" --all
-agentero paper tag list --all
+dovero paper list --tag topic
+dovero paper list --tag "@zotero:imported" --all
+dovero paper tag list --all
 ```
 
 `paper delete` 默认移入可恢复回收站（由桌面端管理恢复与清空）；明确传 `--files` 才会物理删除。
@@ -339,31 +339,31 @@ agentero paper tag list --all
 
 ```bash
 # 修改论文所属会议/期刊
-agentero paper set-meta papers/demo --publication "NeurIPS 2024" --json
+dovero paper set-meta papers/demo --publication "NeurIPS 2024" --json
 
 # 同时更新出版物、发表日期与 DOI
-agentero paper set-meta papers/demo --publication "NeurIPS 2024" --date 2024-12 --doi "10.1234/demo.2024" --json
+dovero paper set-meta papers/demo --publication "NeurIPS 2024" --date 2024-12 --doi "10.1234/demo.2024" --json
 
 # 修改标题与作者列表（逗号分隔）
-agentero paper set-meta papers/demo --title "New Title" --authors "Alice, Bob, Carol" --json
+dovero paper set-meta papers/demo --title "New Title" --authors "Alice, Bob, Carol" --json
 ```
 
 - **持久化机制**：更新操作会实时写入 `catalog.sqlite` 并将 `meta_source` 标记为 `"manual"`，同时原子刷新论文目录下的 `metadata.json`。
 - **失效标签清理**：修改 `publication` 时，底层会自动清理历史残留且已不再匹配的 `#easyscholar:` 级别标签。
-- 至少需指定一个元数据参数；可通过 `agentero describe paper.set_meta --json` 查看完整契约。
+- 至少需指定一个元数据参数；可通过 `dovero describe paper.set_meta --json` 查看完整契约。
 
 同 Vault 论文移动与桌面、本地 Connector 共用 core 用例：更新文件夹、Catalog/页数路径与已解析的 Wiki 链接；Catalog 提交失败时补偿文件和链接。CLI 为本次操作构建 Wiki 索引，无本进程未保存编辑状态；不能替另一个桌面进程保护未保存内容。移动到当前父目录为成功 no-op。目标父目录不存在时会自动创建；目标已存在或路径逃出 `papers/` 时失败且不改 Catalog：
 
 ```bash
-agentero paper move papers/inbox/demo papers/archive
+dovero paper move papers/inbox/demo papers/archive
 # 目标父目录可尚未存在：
-agentero paper move papers/inbox/demo papers/new-shelf
+dovero paper move papers/inbox/demo papers/new-shelf
 ```
 
 如果路径以 Vault 根目录开头，则自动识别为跨 Vault 迁移（源 Vault 的 Catalog 记录会被删除并插入到目标 Vault）：
 
 ```bash
-agentero paper move /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/papers/archive
+dovero paper move /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/papers/archive
 ```
 
 - **文件身份**：论文 id 不随移动改变，目录名、`metadata.json`、PDF/TeX/`marks` 等资产整体迁移；跨 Vault 后目标 Vault 的 Catalog 行沿用同一 id（目标已有同 id 论文时直接失败）。
@@ -373,8 +373,8 @@ agentero paper move /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/pape
 把已有论文加到另一个文件夹或另一个 Vault，源目录保留。路径规则与 `paper move` 相同：
 
 ```bash
-agentero paper add papers/inbox/demo papers/archive
-agentero paper add /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/papers/archive
+dovero paper add papers/inbox/demo papers/archive
+dovero paper add /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/papers/archive
 ```
 
 - **同一 Vault**：在目标父目录下建立与源目录同名的目录链接，相对路径指回原论文。`metadata.json`、笔记、PDF 仍是同一份文件。Catalog 不新增行，原路径不变。扫描会跳过这个链接；按链接路径查询时回到原来那条记录。文件树把链接显示为另一个文件夹入口。
@@ -387,46 +387,46 @@ agentero paper add /path/to/src-vault/papers/inbox/demo /path/to/dst-vault/paper
 把 papers.cool 上的 Kimi 解析追加到论文的 `NOTES.md`，与桌面 NOTES 工具栏的「获取 Cool Paper 笔记」共用 `agentero-core` 实现。追加按内容幂等：同一条解析已在 `NOTES.md` 中时不再重复写入，也不改写手写内容。
 
 ```bash
-agentero paper notes fetch papers/demo --json
-agentero paper notes fetch 1706.03762 --json
+dovero paper notes fetch papers/demo --json
+dovero paper notes fetch 1706.03762 --json
 ```
 
 解析顺序：catalog `sourceUrl`（papers.cool 链接）→ venue catalog id（如 `38818@AAAI`）→ arXiv id → 标题搜索。要求 `{paper}/NOTES.md` 已存在（由 `import` / paper-reader 生成）；未在 papers.cool 命中时返回 `found:false` 且不落盘。首次生成上游解析可能需要数十秒，CLI 同步等待（超时 180s）。
 
-输出 `found` / `appended` / `branch` / `paperId` / `url` / `matchedBy`，可用 `agentero describe paper.notes.fetch --json` 查看完整契约。
+输出 `found` / `appended` / `branch` / `paperId` / `url` / `matchedBy`，可用 `dovero describe paper.notes.fetch --json` 查看完整契约。
 
 ### 从命令行打开桌面 App / 工作区
 
 打开整个 Vault：
 
 ```bash
-agentero open ~/research
-agentero ~/research    # 路径简写（已知子命令名优先）
-agentero .             # 当前目录
+dovero open ~/research
+dovero ~/research    # 路径简写（已知子命令名优先）
+dovero .             # 当前目录
 ```
 
 CLI 通过 `agentero://open?path=…` 深链唤起已安装的桌面 App；无参数时仍打印 help，不会隐式打开最近 Vault。
 
 #### 工作区操作（`ui`）
 
-`agentero ui` 是 Herdr 式的「窗口管理」面：操作正在运行的桌面工作区，而不是文件系统。所有动作都走同一条投递链——写 `cli-ui-request.json`（Host 每 ~400ms 轮询）→ single-instance socket → `agentero://ui?action=…` 深链 → 必要时拉起 GUI；Host 校验后发 `ui:request` 事件，前端在需要时先切换 Vault，再调用与 UI 相同的打开/关闭原语。
+`dovero ui` 是 Herdr 式的「窗口管理」面：操作正在运行的桌面工作区，而不是文件系统。所有动作都走同一条投递链——写 `cli-ui-request.json`（Host 每 ~400ms 轮询）→ single-instance socket → `agentero://ui?action=…` 深链 → 必要时拉起 GUI；Host 校验后发 `ui:request` 事件，前端在需要时先切换 Vault，再调用与 UI 相同的打开/关闭原语。
 
 ```bash
 # 打开或聚焦一个 vault-relative 文档 / 文件夹 / 论文（已开则聚焦同一 tab）
-agentero ui open notes/idea.md --json
-agentero ui open papers/demo --json
+dovero ui open notes/idea.md --json
+dovero ui open papers/demo --json
 
 # 关闭某个路径对应的工作区面板（论文会连同 NOTES 一起关）
-agentero ui close papers/demo --json
+dovero ui close papers/demo --json
 
 # 打开或聚焦原生子窗口：settings / agent / annotations
-agentero ui window agent --json
-agentero ui window settings --section layout --json
+dovero ui window agent --json
+dovero ui window settings --section layout --json
 
 # 分屏：省略 path 即拆分当前 active pane（等价 ⌘\）；给了 path 则在参考/当前 pane 旁打开
-agentero ui split --json
-agentero ui split papers/demo --direction below --json
-agentero ui split notes/idea.md --direction right --reference papers/demo --json
+dovero ui split --json
+dovero ui split papers/demo --direction below --json
+dovero ui split notes/idea.md --direction right --reference papers/demo --json
 ```
 
 `ui split` 的 `--direction` 取 `right`（默认）/ `left` / `above` / `below` / `within`，`up`/`down` 作为 `above`/`below` 的别名；`--reference` 指定参考 pane（默认当前 active pane），省略 `path` 时走 `splitActivePane()`（论文补 NOTES、TeX 补编译 PDF、否则克隆当前 pane）。
@@ -434,13 +434,13 @@ agentero ui split notes/idea.md --direction right --reference papers/demo --json
 打开**某篇论文**（`ui open` 的论文语义快捷方式）：
 
 ```bash
-agentero paper open 1706.03762 --json
-agentero paper open papers/nlp/attention --json
+dovero paper open 1706.03762 --json
+dovero paper open papers/nlp/attention --json
 ```
 
-`paper open` 先按优先 path、其次 id 解析论文（与 `paper get` 同一 ref 规则，多 shelf 同 id 时返回 `paper_ambiguous`），再投递 `open-paper` 动作。`AGENTERO_OPEN_DRY_RUN=1` 只校验并打印 `action` / `path` / `window` / `url`，不触达桌面 App（仍会校验路径与窗口名）。
+`paper open` 先按优先 path、其次 id 解析论文（与 `paper get` 同一 ref 规则，多 shelf 同 id 时返回 `paper_ambiguous`），再投递 `open-paper` 动作。`DOVERO_OPEN_DRY_RUN=1`（兼容 `AGENTERO_OPEN_DRY_RUN=1`）只校验并打印 `action` / `path` / `window` / `url`，不触达桌面 App（仍会校验路径与窗口名）。
 
-> `ui open/close` 的 path 是 **vault-relative**（与 `openVaultRel` 一致），Vault 由 `--vault` / `AGENTERO_VAULT` / 目录上溯 / 默认 Vault 解析；`ui window` 不需要 Vault。
+> `ui open/close` 的 path 是 **vault-relative**（与 `openVaultRel` 一致），Vault 由 `--vault` / `DOVERO_VAULT`（兼容 `AGENTERO_VAULT`）/ 目录上溯 / 默认 Vault 解析；`ui window` 不需要 Vault。
 
 ### 系统外壳集成（右键「用 Agentero 打开」）
 
@@ -456,22 +456,22 @@ agentero paper open papers/nlp/attention --json
 
 ```bash
 # 服务器首次接入已有远端库（vault 从未同步过时自动采纳远端 vaultId 完成加入）
-agentero vault create ~/papers
-AGENTERO_SYNC_ACCESS_KEY=xxx AGENTERO_SYNC_SECRET_KEY=yyy \
-  agentero sync configure --vault ~/papers \
+dovero vault create ~/papers
+DOVERO_SYNC_ACCESS_KEY=xxx DOVERO_SYNC_SECRET_KEY=yyy \
+  dovero sync configure --vault ~/papers \
     --backend s3 --endpoint https://<account>.r2.cloudflarestorage.com --bucket papers
-agentero sync now --vault ~/papers --json      # cron / 助理调用，退出码即成败
-agentero sync status --vault ~/papers --json   # lastError 给出上次失败原因
-agentero sync test --vault ~/papers --json     # 凭据/桶/条件写连通测试
-agentero sync disconnect --vault ~/papers -y   # 解绑（远端数据不动）
+dovero sync now --vault ~/papers --json      # cron / 助理调用，退出码即成败
+dovero sync status --vault ~/papers --json   # lastError 给出上次失败原因
+dovero sync test --vault ~/papers --json     # 凭据/桶/条件写连通测试
+dovero sync disconnect --vault ~/papers -y   # 解绑（远端数据不动）
 
 # Git：Vault 即 work tree；认证走系统 credential helper / SSH agent
-agentero sync configure --vault ~/papers \
+dovero sync configure --vault ~/papers \
   --backend git --git-remote git@github.com:you/papers.git --git-branch main
-agentero sync now --vault ~/papers --json
+dovero sync now --vault ~/papers --json
 ```
 
-- **凭据安全**：secret 不进 argv——flag 只收 endpoint/bucket/prefix 等非敏感字段；secret 来源为 `AGENTERO_SYNC_ACCESS_KEY` / `AGENTERO_SYNC_SECRET_KEY` / `AGENTERO_SYNC_WEBDAV_PASSWORD`、TTY 交互提示（`--json` / 管道下绝不提示），或 `--stdin` 读完整配置 JSON（camelCase，脚本友好，不落 shell history）。所有输出经掩码（`*`），日志与 `remoteIdentity()` 均不含密钥；`sync.json` 以 0600 落盘。
+- **凭据安全**：secret 不进 argv——flag 只收 endpoint/bucket/prefix 等非敏感字段；secret 来源为 `DOVERO_SYNC_ACCESS_KEY` / `DOVERO_SYNC_SECRET_KEY` / `DOVERO_SYNC_WEBDAV_PASSWORD`（均兼容 `AGENTERO_SYNC_*`）、TTY 交互提示（`--json` / 管道下绝不提示），或 `--stdin` 读完整配置 JSON（camelCase，脚本友好，不落 shell history）。所有输出经掩码（`*`），日志与 `remoteIdentity()` 均不含密钥；`sync.json` 以 0600 落盘。
 - **并发**：`sync now` 经 `.agentero/sync/lock` 跨进程文件锁与桌面端（及 cron）在同一 Vault 上互斥，冲突时返回 `sync_busy`（退出码 1）；进程崩溃锁自动释放。
 - **状态与错误码**：未配置 → `sync_not_configured`；配置非法（缺 secret 等，非交互下无法补提示时错误里附 secret 传入门径）→ `sync_config_invalid`；引擎错误透传 `AppError` 域码。`status` 输出 `configured` / `config`（掩码）/ `lastSyncAt` / `lastVersion` / `lastError`。
 - **进度**：`now` 的阶段进度（scan/pull/download/upload/finalize）打 stderr，stdout 始终纯 JSON；text 模式默认显示，`--progress` 在 `--json` 下开启。
@@ -480,11 +480,11 @@ agentero sync now --vault ~/papers --json
 
 ## Doctor
 
-`agentero doctor` 只读聚合 Vault 结构、Catalog schema、双链语义、Catalog 论文 `NOTES.md` aliases，以及 `papers/**/marks/*.json` 视觉批注格式；任一错误/待修项存在时返回 `doctor_issues` 和非零退出码。诊断会尊重设置页写入的 `.agentero/doctor.json` 别名忽略列表（这些路径不计入别名错误）。
+`dovero doctor` 只读聚合 Vault 结构、Catalog schema、双链语义、Catalog 论文 `NOTES.md` aliases，以及 `papers/**/marks/*.json` 视觉批注格式；任一错误/待修项存在时返回 `doctor_issues` 和非零退出码。诊断会尊重设置页写入的 `.agentero/doctor.json` 别名忽略列表（这些路径不计入别名错误）。
 
 ### 双链检查
 
-`agentero doctor wiki [<source>] --json` 使用桌面端导航、嵌入、反链和重命名事务共用的 `WikiIndex` resolver，不维护第二套正则解析器。
+`dovero doctor wiki [<source>] --json` 使用桌面端导航、嵌入、反链和重命名事务共用的 `WikiIndex` resolver，不维护第二套正则解析器。
 
 - 不传 `source`：检查整个 Vault。
 - 传 Markdown 文件：只检查该文件，适合 paper-reader 写入后的局部验收。
@@ -498,8 +498,8 @@ agentero sync now --vault ~/papers --json
 
 ### 修复命令
 
-`agentero doctor fix aliases` 在 TTY 中逐篇展示已有 alias，并允许编辑生成的标题 alias / 短 alias，最后进行一次批量确认。`-y` 接受全部安全默认值；`--json` 从不提示，未同时传 `-y` 时返回 `needs_confirmation`。修复会保留已有自定义 aliases，以内容哈希做竞态检查，并作为一个可回滚批次写入。
+`dovero doctor fix aliases` 在 TTY 中逐篇展示已有 alias，并允许编辑生成的标题 alias / 短 alias，最后进行一次批量确认。`-y` 接受全部安全默认值；`--json` 从不提示，未同时传 `-y` 时返回 `needs_confirmation`。修复会保留已有自定义 aliases，以内容哈希做竞态检查，并作为一个可回滚批次写入。
 
-`agentero doctor fix visual-marks -y` 将旧版 `kind: agent-trace`（扁平 agent 字段）迁移为 `kind: visual` v2（可选嵌套 `agent`），幂等；不改 id 与裁剪图路径。详见 [doctor.md](doctor.md)。
+`dovero doctor fix visual-marks -y` 将旧版 `kind: agent-trace`（扁平 agent 字段）迁移为 `kind: visual` v2（可选嵌套 `agent`），幂等；不改 id 与裁剪图路径。详见 [doctor.md](doctor.md)。
 
-Skill 种子：`templates/vault/.agents/skills/agentero-cli/`，含两个平台变体——`SKILL.md`（POSIX，命令 `agentero`）与 `SKILL-windows.md`（Windows，命令 `agentero-cli`、PowerShell/cmd 语法）。播种时按宿主平台选择变体写入同一个 skill id，skill 目录不随平台变化。
+Skill 种子：`templates/vault/.agents/skills/dovero-cli/`，含两个平台变体——`SKILL.md`（POSIX，命令 `dovero`）与 `SKILL-windows.md`（Windows，命令 `dovero-cli`、PowerShell/cmd 语法）。播种时按宿主平台选择变体写入同一个 skill id，skill 目录不随平台变化。
