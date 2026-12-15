@@ -213,7 +213,7 @@ Agentero 作为 **ACP Client**，stdio JSON-RPC 连接用户本机或远端 Agen
     `src-tauri/adapters/node_modules/` + `manifest.json`（id/package/version/entry/nodeMajor）；
     护栏：无 symlink / 原生二进制、单文件 ≤5MB、总量 ≤80MB（`AGENTERO_ADAPTER_MAX_MB` 可调）。
     该目录进 `.gitignore`，pin 不经 pnpm-lock（对应用是惰性数据）。
-  - CI：Rust `quality` / `agentero-tests` 任务各自准备 Node 22 并执行
+  - CI：Rust `quality` / `dovero-tests` 任务各自准备 Node 22 并执行
     `node scripts/prepare-adapters.mjs`；直接运行 Cargo 不触发 Tauri 前置命令，
     TypeScript 任务的 staging 产物也不会跨 runner 共享。`cli-tests` 不依赖这些资源。
     Rust 任务只需 Node/npm，`setup-node` 显式关闭包管理器自动缓存，避免根据

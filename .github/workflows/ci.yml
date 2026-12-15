@@ -81,7 +81,7 @@ jobs:
       matrix:
         task:
           - quality
-          - agentero-tests
+          - dovero-tests
           - cli-tests
     steps:
       - uses: actions/checkout@v5
@@ -124,7 +124,7 @@ jobs:
               cargo fmt --all --check
               cargo clippy --workspace --all-targets -- -D warnings
               ;;
-            agentero-tests)
+            dovero-tests)
               cargo test -p agentero
               ;;
             cli-tests)
@@ -148,7 +148,7 @@ jobs:
       matrix:
         task:
           - quality
-          - agentero-tests
+          - dovero-tests
           - cli-tests
     steps:
       - uses: actions/checkout@v5
@@ -179,7 +179,7 @@ jobs:
               cargo fmt --all --check
               cargo clippy --workspace --all-targets -- -D warnings
               ;;
-            agentero-tests)
+            dovero-tests)
               cargo test -p agentero
               ;;
             cli-tests)
